@@ -1,32 +1,52 @@
-<title>ROC Curve Lab</title>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Decision Theory &amp; ROC Lab</title>
+<meta name="description" content="Interactive study guide for §5.1–5.1.3.2 of Murphy's Probabilistic Machine Learning: Bayesian decision theory (loss, risk, optimal policy, the COVID example), zero-one loss and MAP, cost-sensitive thresholds, the reject option, confusion matrices, ROC curves, AUC and EER. Explanations at four levels, from elementary school to grad-level ML.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=Public+Sans:ital,wght@0,400;0,600;1,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&family=JetBrains+Mono:wght@400;600&display=swap">
+<script>
+window.MathJax = {
+  tex: { inlineMath: [['\\(', '\\)']], displayMath: [['\\[', '\\]']] },
+  svg: { fontCache: 'global' },
+  options: { enableMenu: false }
+};
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/mathjax/3.2.2/es5/tex-svg.js" async></script>
 <style>
-/* Layout: a single-column lab notebook. Each section is one experiment: a live figure on top, the numbers it produces beside or below it. */
+/* Layout: sticky chapter rail + one reading column. Every section runs Explain it → Play → Math, slowly → Check yourself. */
 :root{
-  --bg:#f3f4f0; --surface:#ffffff; --ink:#1c2026; --muted:#5b6470; --line:#d8dbd3;
-  --neg:#3563ae; --pos:#cc6a17; --good:#2c8653; --bad:#bf3b34; --hl:#fff4c2;
-  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", sans-serif;
-  --body:"Public Sans", "Helvetica Neue", Arial, sans-serif;
+  --bg:#f3f1ec; --surface:#ffffff; --sunk:#e9e5dc; --ink:#1d1b18; --muted:#5f5a52; --line:#d9d3c6;
+  --neg:#3563ae; --pos:#cc6a17; --k3:#0f7c80; --good:#1d7a49; --bad:#c0392b; --hl:#fff4c2; --mi:#6a3fc1; --gap:#a35d00; --ham:#1f5fa8; --rej:#b0367a;
+  --mi-soft:rgba(106,63,193,.13); --good-soft:rgba(29,122,73,.14); --bad-soft:rgba(192,57,43,.13); --gap-soft:rgba(163,93,0,.15);
+  --display:"Bricolage Grotesque", "Avenir Next", "Segoe UI", system-ui, sans-serif;
+  --body:"Source Serif 4", Georgia, "Times New Roman", serif;
   --mono:"JetBrains Mono", ui-monospace, "SF Mono", Menlo, monospace;
 }
 @media (prefers-color-scheme: dark){
   :root:not([data-theme="light"]){
-    --bg:#121519; --surface:#1a1e24; --ink:#e7e9e4; --muted:#9aa3ad; --line:#2d333b;
-    --neg:#6f9ce4; --pos:#f0a256; --good:#5cc489; --bad:#ef7d75; --hl:#3a3418; color-scheme:dark;
+    --bg:#12110f; --surface:#1b1a17; --sunk:#25231f; --ink:#ece7de; --muted:#a59e92; --line:#35322c;
+    --neg:#6f9ce4; --pos:#f0a256; --k3:#4fc3c8; --good:#52c48a; --bad:#f0776a; --hl:#3a3418; --mi:#b393f2; --gap:#e2a34b; --ham:#6ea8ec; --rej:#e57bb6;
+    --mi-soft:rgba(179,147,242,.2); --good-soft:rgba(82,196,138,.16); --bad-soft:rgba(240,119,106,.18); --gap-soft:rgba(226,163,75,.2);
+    color-scheme:dark;
   }
 }
 :root[data-theme="dark"]{
-  --bg:#121519; --surface:#1a1e24; --ink:#e7e9e4; --muted:#9aa3ad; --line:#2d333b;
-  --neg:#6f9ce4; --pos:#f0a256; --good:#5cc489; --bad:#ef7d75; --hl:#3a3418; color-scheme:dark;
+  --bg:#12110f; --surface:#1b1a17; --sunk:#25231f; --ink:#ece7de; --muted:#a59e92; --line:#35322c;
+  --neg:#6f9ce4; --pos:#f0a256; --k3:#4fc3c8; --good:#52c48a; --bad:#f0776a; --hl:#3a3418; --mi:#b393f2; --gap:#e2a34b; --ham:#6ea8ec; --rej:#e57bb6;
+  --mi-soft:rgba(179,147,242,.2); --good-soft:rgba(82,196,138,.16); --bad-soft:rgba(240,119,106,.18); --gap-soft:rgba(226,163,75,.2);
+  color-scheme:dark;
 }
 *{box-sizing:border-box}
-body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.55}
-.wrap{max-width:1120px;margin:0 auto;padding-inline:20px;padding-block:28px 80px;display:flex;flex-direction:column;gap:56px}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--ink);font-family:var(--body);font-size:17px;line-height:1.58;margin:0}
 h1,h2,h3{font-family:var(--display);text-wrap:balance;margin:0;line-height:1.1}
-h1{font-size:clamp(2.2rem,5vw,3.4rem);font-weight:700;letter-spacing:-.02em}
-h2{font-size:clamp(1.5rem,3vw,2rem);font-weight:700;letter-spacing:-.01em}
+h1{font-size:clamp(34px,5.5vw,56px);font-weight:800;letter-spacing:-.025em;margin:10px 0 16px;line-height:1.02}
+h1 .m{color:var(--mi)}
+h2{font-size:clamp(26px,3.4vw,34px);font-weight:700;letter-spacing:-.02em}
 h3{font-size:1.1rem;font-weight:500}
 p{margin:0;max-width:68ch}
 .eyebrow{font-family:var(--mono);font-size:.75rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
@@ -34,28 +54,85 @@ p{margin:0;max-width:68ch}
 .mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
 .pos{color:var(--pos)} .neg{color:var(--neg)}
 b.pos,b.neg{font-weight:600}
-header{display:flex;flex-direction:column;gap:14px}
-.lede{font-size:1.1rem;max-width:62ch}
-nav{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
-nav a{font-family:var(--mono);font-size:.8rem;color:var(--ink);text-decoration:none;border:1px solid var(--line);background:var(--surface);padding:6px 12px;border-radius:999px}
-nav a:hover{border-color:var(--ink)}
-section{display:flex;flex-direction:column;gap:18px;scroll-margin-top:16px}
-.sec-head{display:flex;flex-direction:column;gap:8px}
+a{color:var(--ham)}
+
+/* shell: top bar, rail, main */
+.topbar{position:sticky;top:0;z-index:10;background:var(--bg);border-bottom:1px solid var(--line)}
+.topbar-in{max-width:1200px;margin:0 auto;padding:10px 20px;display:flex;align-items:center;gap:14px}
+.brand{font-family:var(--display);font-weight:800;font-size:17px;letter-spacing:-.01em;white-space:nowrap}
+.brand span{color:var(--mi)}
+.tchips{display:none;overflow-x:auto;gap:6px;flex:1;min-width:0;scrollbar-width:none}
+.tchips a{font-family:var(--mono);font-size:12px;white-space:nowrap;padding:4px 9px;border:1px solid var(--line);border-radius:99px;color:var(--ink);text-decoration:none}
+.tb-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.score{font-family:var(--mono);font-size:12.5px;white-space:nowrap;padding:5px 10px;border-radius:99px;background:var(--surface);border:1px solid var(--line)}
+.score b{color:var(--good)}
+.lvpick{display:inline-flex;border:1px solid var(--line);border-radius:99px;overflow:hidden;background:var(--surface)}
+.lvpick button{font-family:var(--mono);font-size:11.5px;padding:5px 9px;border:0;border-radius:0;background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;line-height:1.3}
+.lvpick button.on{background:var(--mi);color:#fff}
+@media (max-width:900px){.tchips{display:flex}.topbar-in{padding:10px 16px;flex-wrap:wrap;row-gap:8px}.brand{display:none}.tb-right{margin-left:0;width:100%;justify-content:space-between}}
+.wrap{max-width:1200px;margin:0 auto;padding-inline:20px;padding-block:0 80px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:40px}
+@media (max-width:900px){.wrap{grid-template-columns:minmax(0,1fr);gap:0;padding-inline:14px}.rail{display:none}}
+.rail nav{position:sticky;top:64px;padding-top:40px;display:flex;flex-direction:column;gap:2px}
+.rail a{display:grid;grid-template-columns:64px 1fr;gap:4px;padding:6px 8px;border-radius:6px;color:var(--muted);text-decoration:none;font-family:var(--display);font-size:14.5px;line-height:1.3}
+.rail a .n{font-family:var(--mono);font-size:11px;padding-top:2px}
+.rail a:hover,.rail a.on{color:var(--ink);background:var(--sunk)}
+main{min-width:0}
+header.hero{padding-block:44px 28px;border-bottom:1px solid var(--line)}
+.lede{max-width:66ch;color:var(--muted);font-size:18px}
+.levelcards{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:24px}
+@media (max-width:760px){.levelcards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.levelcards button{text-align:left;font-family:var(--body);font-size:16px;line-height:1.3;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer}
+.levelcards button b{display:block;font-family:var(--display);font-size:17px}
+.levelcards button span{font-size:14px;color:var(--muted);line-height:1.35;display:block;margin-top:2px}
+.levelcards button.on{border-color:var(--mi);box-shadow:inset 0 0 0 1.5px var(--mi);background:var(--mi-soft)}
+.legend3{display:flex;flex-wrap:wrap;gap:10px 22px;margin-top:20px;font-family:var(--mono);font-size:12.5px}
+.legend3 span{display:inline-flex;align-items:center;gap:8px}
+.legend3 i{width:10px;height:10px;border-radius:50%;display:inline-block}
+
+section.sec{padding-block:52px 28px;border-bottom:1px solid var(--line);scroll-margin-top:56px;display:flex;flex-direction:column;gap:0}
+.sec-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap}
+.secnum{font-family:var(--mono);font-size:13px;color:var(--mi);border:1px solid currentColor;border-radius:4px;padding:1px 7px}
+.intro{max-width:68ch}
+.intro p{margin:12px 0}
+.block{margin-top:28px;display:flex;flex-direction:column;gap:16px;scroll-margin-top:56px}
+h3.blabel{display:flex;align-items:center;gap:10px;font-family:var(--mono);font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0;line-height:1.4}
+h3.blabel::after{content:"";flex:1;height:1px;background:var(--line)}
+h3.blabel .tag{color:var(--surface);background:var(--ink);padding:2px 7px;border-radius:3px;letter-spacing:.06em}
+.block.math h3.blabel .tag{background:var(--ham)}
+.block.quiz h3.blabel .tag{background:var(--good)}
+.block.play h3.blabel .tag{background:var(--mi)}
+.block.lv h3.blabel .tag{background:var(--gap)}
+
+/* level explanations */
+.lvcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.lvtabs{display:flex;border-bottom:1px solid var(--line);background:var(--sunk);overflow-x:auto;scrollbar-width:none}
+.lvtabs button{font-family:var(--mono);font-size:12px;padding:9px 14px;border:0;border-radius:0;border-right:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;white-space:nowrap;line-height:1.3}
+.lvtabs button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:inset 0 -2px 0 var(--mi)}
+.lvbody{padding:6px 20px 14px}
+.lvbody > div{max-width:70ch}
+.lvbody p,.lvbody li{margin:10px 0}
+.lvbody ul,.lvbody ol{padding-left:22px}
+.lvbody .big{font-size:19px}
+
+/* panels and grids (from the original lab) */
 .panel{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:18px;min-width:0}
 .grid2{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:18px;align-items:start}
-.grid2b{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
-@media (max-width:880px){.grid2,.grid2b{grid-template-columns:minmax(0,1fr)}}
-svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
+.grid2b,.two-even{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+.two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:1060px){.grid2,.grid2b,.two,.two-even{grid-template-columns:minmax(0,1fr)}}
+svg:not(mjx-container svg){display:block;width:100%;height:auto;touch-action:none;user-select:none;-webkit-user-select:none}
 .stack{display:flex;flex-direction:column;gap:14px}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.hint{font-size:15px;color:var(--muted);max-width:72ch}
+.cap{font-family:var(--mono);font-size:12px;color:var(--muted);margin:0}
 
 /* svg classes */
 .ax{stroke:var(--muted);stroke-width:1}
 .gridl{stroke:var(--line);stroke-width:1}
 .tick{fill:var(--muted);font-family:var(--mono);font-size:11px}
-.lbl{fill:var(--ink);font-family:var(--body);font-size:12px}
-.lbl-neg{fill:var(--neg);font-family:var(--body);font-size:12px;font-weight:600}
-.lbl-pos{fill:var(--pos);font-family:var(--body);font-size:12px;font-weight:600}
+.lbl{fill:var(--ink);font-family:var(--mono);font-size:12px}
+.lbl-neg{fill:var(--neg);font-family:var(--mono);font-size:12px;font-weight:600}
+.lbl-pos{fill:var(--pos);font-family:var(--mono);font-size:12px;font-weight:600}
 .mid{text-anchor:middle} .end{text-anchor:end}
 .f-tn{fill:var(--neg);fill-opacity:.13} .f-fp{fill:var(--neg);fill-opacity:.55}
 .f-fn{fill:var(--pos);fill-opacity:.15} .f-tp{fill:var(--pos);fill-opacity:.6}
@@ -79,25 +156,50 @@ svg{display:block;width:100%;height:auto;touch-action:none;user-select:none;-web
 .stair-pt{fill:var(--ink)}
 .stair-ghost{fill:none;stroke:var(--muted);stroke-width:1;stroke-dasharray:2 4}
 .nudge{font-family:var(--mono);font-size:11px;font-weight:600}
+.probe{stroke:var(--ink);stroke-width:1.5}
+.probe-hit{stroke:transparent;stroke-width:30;cursor:ew-resize}
 
-/* controls */
+/* controls (original lab) */
 label.ctl{display:flex;flex-direction:column;gap:4px;font-size:.88rem;min-width:0;flex:1 1 200px}
+
+.stack > label.ctl{flex:none}
 label.ctl span.top{display:flex;justify-content:space-between;gap:8px}
-input[type=range]{width:100%;accent-color:var(--ink)}
-button{font:inherit;font-size:.88rem;cursor:pointer;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:8px 14px;line-height:1.2}
+input[type=range]{width:100%;accent-color:var(--mi)}
+button{font-family:var(--mono);font-size:12.5px;cursor:pointer;border-radius:6px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);padding:8px 13px;line-height:1.25}
 button.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
 button.ghost:hover{border-color:var(--ink)}
 button:disabled{opacity:.4;cursor:not-allowed}
-button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--pos);outline-offset:2px}
-.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.82rem;color:var(--muted)}
+button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(--mi);outline-offset:2px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:.82rem;color:var(--muted);font-family:var(--mono)}
 .legend i{display:inline-block;width:14px;height:14px;border-radius:3px;vertical-align:-2px;margin-right:6px}
 .sw-tp{background:color-mix(in srgb,var(--pos) 60%,transparent)} .sw-fn{background:color-mix(in srgb,var(--pos) 15%,transparent);outline:1px solid var(--pos);outline-offset:-1px}
 .sw-fp{background:color-mix(in srgb,var(--neg) 55%,transparent)} .sw-tn{background:color-mix(in srgb,var(--neg) 13%,transparent);outline:1px solid var(--neg);outline-offset:-1px}
+/* controls (newer labs) */
+.ctrl{display:grid;grid-template-columns:170px minmax(0,1fr) 64px;align-items:center;gap:10px;margin:6px 0;font-family:var(--mono);font-size:13px}
+.ctrl label{color:var(--muted)}
+.ctrl output{text-align:right;font-variant-numeric:tabular-nums}
+@media (max-width:520px){.ctrl{grid-template-columns:120px minmax(0,1fr) 54px;font-size:12px}}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.btns .lab{font-family:var(--mono);font-size:12px;color:var(--muted)}
+button.b{font-family:var(--mono);font-size:12.5px;padding:7px 12px;border-radius:6px;border:1px solid var(--line);background:var(--surface);color:var(--ink);line-height:1.25}
+button.b:hover:not(:disabled){border-color:var(--ink)}
+button.b.pri{background:var(--ink);color:var(--surface);border-color:var(--ink)}
+.seg{display:inline-flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+.seg button{font-family:var(--mono);font-size:12px;padding:7px 11px;border:0;border-radius:0;border-right:1px solid var(--line);background:var(--surface);color:var(--ink);line-height:1.25}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--mi);color:#fff}
 
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.stats.auto{grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
 .stat{border-top:2px solid var(--ink);padding-top:6px;min-width:0}
-.stat .k{font-size:.75rem;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
-.stat .v{font-family:var(--mono);font-size:1.25rem;font-weight:600;font-variant-numeric:tabular-nums}
+.stat .k{font-size:.72rem;color:var(--muted);font-family:var(--mono);text-transform:uppercase;letter-spacing:.06em}
+.stat .v{font-family:var(--mono);font-size:1.2rem;font-weight:600;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat.g{border-color:var(--good)} .stat.g .v{color:var(--good)}
+.stat.a{border-color:var(--gap)} .stat.a .v{color:var(--gap)}
+.stat.rj{border-color:var(--rej)} .stat.rj .v{color:var(--rej)}
+.stat .k.nt{text-transform:none}
+.stat.p{border-color:var(--pos)} .stat.p .v{color:var(--pos)}
+.stat.n{border-color:var(--neg)} .stat.n .v{color:var(--neg)}
 
 /* confusion matrix */
 .cm{display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr) auto;gap:4px;font-variant-numeric:tabular-nums}
@@ -105,13 +207,15 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .cm .rh{justify-content:flex-start;align-items:center;text-align:left}
 .cm .c{border-radius:6px;padding:10px;display:flex;flex-direction:column;gap:2px;min-width:0;transition:box-shadow .15s, opacity .15s}
 .cm .c .n{font-family:var(--mono);font-size:1.35rem;font-weight:600}
-.cm .c .nm{font-size:.78rem;font-weight:600}
+.cm .c .nm{font-family:var(--mono);font-size:.78rem;font-weight:600}
 .cm .c .r{font-family:var(--mono);font-size:.8rem}
 .c-tp{background:color-mix(in srgb,var(--pos) 42%,var(--surface))}
 .c-fn{background:color-mix(in srgb,var(--pos) 12%,var(--surface));box-shadow:inset 0 0 0 1px var(--pos)}
 .c-fp{background:color-mix(in srgb,var(--neg) 40%,var(--surface))}
 .c-tn{background:color-mix(in srgb,var(--neg) 11%,var(--surface));box-shadow:inset 0 0 0 1px var(--neg)}
 .cm .sum{font-family:var(--mono);font-size:.85rem;display:flex;align-items:center;padding:0 6px;color:var(--muted)}
+.cm.small .h{text-transform:none;font-size:.78rem}
+.cm.small .c{padding:7px 8px} .cm.small .c .n{font-size:1.05rem}
 .rowbar{display:flex;height:22px;border-radius:5px;overflow:hidden;font-family:var(--mono);font-size:.72rem}
 .rowbar div{display:flex;align-items:center;padding:0 6px;white-space:nowrap;overflow:hidden;min-width:0;transition:flex-basis .12s}
 .rb-tn{background:color-mix(in srgb,var(--neg) 13%,var(--surface));box-shadow:inset 0 0 0 1px var(--neg)}
@@ -119,21 +223,38 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid var(-
 .rb-fn{background:color-mix(in srgb,var(--pos) 15%,var(--surface));box-shadow:inset 0 0 0 1px var(--pos)}
 .rb-tp{background:color-mix(in srgb,var(--pos) 58%,var(--surface));justify-content:flex-end}
 .story{font-size:.98rem;background:var(--bg);border-radius:8px;padding:12px 14px}
-.note{font-size:.88rem;color:var(--muted);max-width:72ch}
+.note{font-size:.9rem;color:var(--muted);max-width:72ch}
+.flash{animation:fl .6s}
+@keyframes fl{from{background:var(--hl)}to{background:transparent}}
 
-/* hand table */
+/* tables */
 .tbl-wrap{overflow-x:auto}
 table{border-collapse:collapse;width:100%;font-size:.86rem;font-variant-numeric:tabular-nums}
 th{font-family:var(--mono);font-size:.7rem;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;font-weight:400;padding:6px 8px;border-bottom:1px solid var(--line)}
 td{padding:5px 8px;border-bottom:1px solid var(--line)}
 tr.on td{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 tr.new td{background:var(--hl)}
+table.t{font-family:var(--mono);font-size:12.5px}
+table.t th,table.t td{text-align:right;white-space:nowrap}
+table.t th:first-child,table.t td:first-child{text-align:left}
+table.t td.act{font-weight:600}
+table.t td.win{background:var(--good-soft);color:var(--good);font-weight:600}
+table.t td.lose{color:var(--muted)}
 .chip{display:inline-block;font-family:var(--mono);font-size:.72rem;font-weight:600;padding:1px 7px;border-radius:999px}
 .ch-pos{background:color-mix(in srgb,var(--pos) 22%,transparent);color:var(--ink)}
 .ch-neg{background:color-mix(in srgb,var(--neg) 22%,transparent);color:var(--ink)}
 .ch-TP{background:color-mix(in srgb,var(--pos) 50%,var(--surface))} .ch-FN{box-shadow:inset 0 0 0 1px var(--pos)}
 .ch-FP{background:color-mix(in srgb,var(--neg) 48%,var(--surface))} .ch-TN{box-shadow:inset 0 0 0 1px var(--neg)}
-.callout{border-left:3px solid var(--ink);padding:6px 0 6px 12px;font-size:.95rem}
+.callout{border-left:3px solid var(--gap);padding:8px 14px;font-size:.97rem;background:var(--sunk);border-radius:0 6px 6px 0}
+
+/* bars */
+.postbars{display:grid;gap:6px;font-family:var(--mono);font-size:12.5px}
+.postbars .r{display:grid;grid-template-columns:74px minmax(0,1fr) 60px;gap:8px;align-items:center}
+.postbars .bar{height:16px;background:var(--sunk);border-radius:3px;overflow:hidden}
+.postbars .bar i{display:block;height:100%}
+.postbars .v{text-align:right;font-variant-numeric:tabular-nums}
+.postbars .r.best{font-weight:600}
+.postbars .r.best .v{color:var(--good)}
 
 /* decoder */
 .chips{display:flex;flex-wrap:wrap;gap:8px}
@@ -154,7 +275,38 @@ tr.new td{background:var(--hl)}
 .rule div{background:var(--bg);border-radius:8px;padding:10px;font-size:.85rem;min-width:0}
 .rule b{font-family:var(--mono);display:block;font-size:1rem}
 
-/* quiz */
+/* math */
+.mathcard{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:6px 20px 16px}
+.mathcard h4{font-family:var(--display);font-weight:700;font-size:18px;margin:16px 0 4px}
+.mathcard p,.mathcard li{max-width:70ch}
+.mathcard p{margin:10px 0}
+mjx-container[display="true"]{overflow-x:auto;overflow-y:hidden;max-width:100%;margin:10px 0 !important;padding:2px 0}
+.steps{counter-reset:st;list-style:none;padding:0;margin:10px 0;display:grid;gap:4px}
+.steps > li{counter-increment:st;display:grid;grid-template-columns:30px minmax(0,1fr);gap:8px;padding:6px 0;border-top:1px dashed var(--line)}
+.steps > li::before{content:counter(st);font-family:var(--mono);font-size:12px;color:var(--surface);background:var(--ham);border-radius:50%;width:22px;height:22px;display:grid;place-items:center;margin-top:4px}
+.steps .why{color:var(--muted);font-size:15px}
+.steps > li > div{min-width:0;overflow-x:auto;overflow-y:hidden}
+.mnote{border-left:3px solid var(--gap);padding:6px 14px;margin:14px 0;font-size:15.5px;background:var(--sunk);border-radius:0 6px 6px 0}
+
+/* static quizzes (newer labs) */
+.quizbox{display:grid;gap:14px}
+.qq{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.qq .qt{font-weight:600;margin:0 0 10px}
+.qq .qt .qn{font-family:var(--mono);font-size:12px;color:var(--muted);margin-right:8px;font-weight:400}
+.ql{font-family:var(--mono);font-size:11px;color:var(--gap);border:1px solid currentColor;border-radius:3px;padding:0 5px;margin-left:8px;font-weight:400;white-space:nowrap;vertical-align:2px}
+.qtext .ql{margin-left:0;margin-right:6px}
+.opts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+button.opt{text-align:left;font-family:var(--body);font-size:15.5px;line-height:1.4;padding:9px 12px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+button.opt:hover:not(:disabled){border-color:var(--ink)}
+button.opt:disabled{cursor:default;opacity:1}
+button.opt.right{border-color:var(--good);background:var(--good-soft)}
+button.opt.wrong{border-color:var(--bad);background:var(--bad-soft)}
+.why-ans{margin:10px 0 0;font-size:15px;padding:8px 12px;border-radius:6px;background:var(--sunk);max-width:none}
+.why-ans b.ok{color:var(--good)} .why-ans b.no{color:var(--bad)}
+.quizfoot{display:flex;justify-content:space-between;align-items:center;font-family:var(--mono);font-size:12.5px;color:var(--muted);gap:10px;flex-wrap:wrap}
+
+/* randomized quiz (original lab) */
 .qcard{display:flex;flex-direction:column;gap:16px}
 .qprog{display:flex;gap:5px;flex-wrap:wrap}
 .qprog span{width:22px;height:6px;border-radius:3px;background:var(--line)}
@@ -162,7 +314,7 @@ tr.new td{background:var(--hl)}
 .qprog span.ok{background:var(--good)} .qprog span.no{background:var(--bad)}
 .qtext{font-size:1.08rem;max-width:70ch}
 .qchoices{display:flex;flex-direction:column;gap:8px}
-.qchoices button{text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:11px 14px;font-size:.95rem}
+.qchoices button{text-align:left;background:var(--surface);color:var(--ink);border:1px solid var(--line);padding:11px 14px;font-family:var(--body);font-size:.95rem}
 .qchoices button:hover:not(:disabled){border-color:var(--ink)}
 .qchoices button:disabled{opacity:1;cursor:default}
 .qchoices button.right{border-color:var(--good);background:color-mix(in srgb,var(--good) 14%,var(--surface))}
@@ -179,156 +331,779 @@ tr.new td{background:var(--hl)}
 .review{display:flex;flex-direction:column;gap:6px;font-size:.9rem}
 .review div{display:flex;gap:8px}
 .review .m{font-family:var(--mono);font-weight:600;width:1.2em}
-@media (prefers-reduced-motion: reduce){*{transition:none!important}}
+
+/* cheat sheet */
+table.vs{border-collapse:collapse;width:100%;font-size:15px;font-family:var(--body)}
+table.vs th,table.vs td{padding:9px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+table.vs thead th{font-family:var(--display);font-size:16px;text-transform:none;letter-spacing:0;color:var(--ink)}
+table.vs tbody th{font-family:var(--mono);font-size:12px;font-weight:400;color:var(--muted);white-space:nowrap;text-transform:none;letter-spacing:0}
+footer{padding-block:28px;color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion: reduce){*{transition:none!important;animation:none!important}html{scroll-behavior:auto}}
 </style>
+</head>
+<body>
+
+<div class="topbar"><div class="topbar-in">
+  <div class="brand">Decision Theory &amp; <span>ROC</span> Lab</div>
+  <div class="tchips">
+    <a href="#basics">5.1.1</a><a href="#zeroone">5.1.2.1</a><a href="#cost">5.1.2.2</a><a href="#reject">5.1.2.3</a><a href="#roccurves">5.1.3</a><a href="#confusion">5.1.3.1</a><a href="#summary">5.1.3.2</a><a href="#quiz">Quiz</a><a href="#cheat">Sheet</a>
+  </div>
+  <div class="tb-right">
+    <div class="lvpick" id="lvpick" role="group" aria-label="Explanation level">
+      <button data-setl="1">Kid</button><button data-setl="2">High school</button><button data-setl="3">Undergrad</button><button data-setl="4">Grad</button>
+    </div>
+    <div class="score" id="score">Quiz <b>0</b> / 0</div>
+  </div>
+</div></div>
 
 <div class="wrap">
-<header>
-  <div class="eyebrow">CS 473 · Murphy, PML ch. 5.1.3</div>
-  <h1>ROC Curve Lab</h1>
-  <p class="lede">A classifier gives every example a score. To get a yes/no answer you pick a threshold τ. Every choice of τ yields a confusion matrix, and from it a pair of rates (FPR, TPR). Sweep τ across all values and those pairs trace out the ROC curve.</p>
-  <nav aria-label="Sections">
-    <a href="#lab">1 · Drag the threshold</a>
-    <a href="#byhand">2 · Build one by hand</a>
-    <a href="#rates">3 · TPR, FPR, TNR, FNR</a>
-    <a href="#quiz">4 · Quiz</a>
-  </nav>
+<aside class="rail"><nav id="rail" aria-label="Sections">
+  <a href="#basics"><span class="n">5.1–5.1.1</span>Loss, risk, policy</a>
+  <a href="#zeroone"><span class="n">5.1.2.1</span>Zero-one loss → MAP</a>
+  <a href="#cost"><span class="n">5.1.2.2</span>Cost-sensitive threshold</a>
+  <a href="#reject"><span class="n">5.1.2.3</span>The reject option</a>
+  <a href="#roccurves"><span class="n">5.1.3</span>ROC curves</a>
+  <a href="#confusion"><span class="n">5.1.3.1</span>Confusion matrices</a>
+  <a href="#summary"><span class="n">5.1.3.2</span>AUC and EER</a>
+  <a href="#quiz"><span class="n">—</span>Mixed practice</a>
+  <a href="#cheat"><span class="n">—</span>Cheat sheet</a>
+</nav></aside>
+
+<main>
+<header class="hero">
+  <div class="eyebrow">CS 473 · Murphy, <i>Probabilistic Machine Learning</i> · Chapter 5 · §5.1–5.1.3.2</div>
+  <h1>A probability is not a decision. <span class="m">Losses</span> turn one into the other.</h1>
+  <p class="lede">Bayesian inference hands you a posterior. Decision theory tells you what to <i>do</i> with it: weigh every outcome by how bad it would be, then pick the action with the smallest expected loss. For classifiers that becomes a threshold, and sweeping the threshold gives the ROC curve. Every section has four parts: <b>Explain it</b> at your level, <b>Play</b>, <b>Math, slowly</b>, and <b>Check yourself</b>. Your quiz score sits in the top bar.</p>
+  <div class="levelcards" id="levelcards">
+    <button data-setl="1"><b>Kid</b><span>Elementary school. Stories, no symbols.</span></button>
+    <button data-setl="2"><b>High school</b><span>Fractions, percentages, a little probability.</span></button>
+    <button data-setl="3"><b>Undergrad</b><span>Expectations, Bayes' rule, the book's equations.</span></button>
+    <button data-setl="4"><b>Grad / MLE</b><span>Bayes risk, calibration, ROC geometry, practice.</span></button>
+  </div>
+  <p class="hint" style="margin-top:10px">Pick a level here or in the top bar. Every "Explain it" box switches to match, and you can still flip tabs one box at a time.</p>
+  <div class="legend3">
+    <span><i style="background:var(--neg)"></i>truly negative · y = 0 · class A</span>
+    <span><i style="background:var(--pos)"></i>truly positive · y = 1 · class B</span>
+    <span><i style="background:var(--k3)"></i>class C</span>
+    <span><i style="background:var(--good)"></i>optimal / cost-optimal choice</span>
+    <span><i style="background:var(--rej)"></i>reject / abstain</span>
+  </div>
 </header>
 
-<!-- ============ 1. LAB ============ -->
-<section id="lab">
-  <div class="sec-head">
-    <div class="eyebrow">Experiment 1</div>
-    <h2>Drag the threshold and watch the point move</h2>
-    <p class="muted">The two humps are the classifier's scores for examples that are <b class="neg">truly negative (y = 0)</b> and <b class="pos">truly positive (y = 1)</b>. Everything right of τ gets predicted positive. Drag the black line on the left chart, or drag along the curve on the right.</p>
+<!-- ============ 5.1–5.1.1 BASICS ============ -->
+<section class="sec" id="basics">
+  <div class="sec-head"><span class="secnum">§5.1–5.1.1</span><h2>Bayesian decision theory: score each action by its expected loss</h2></div>
+  <div class="intro">
+    <p>An <b>agent</b> picks an action \(a\) from a set \(\mathcal A\). The world is in some <b>state of nature</b> \(h\in\mathcal H\) that the agent can't see directly. A <b>loss function</b> \(\ell(h,a)\) says how bad it is to take action \(a\) when the state is \(h\). Given evidence \(\mathbf x\), the posterior \(p(h\mid\mathbf x)\) says how likely each state is. Averaging the loss under the posterior gives the <b>risk</b> of each action, and the <b>optimal policy</b> takes the action with the smallest risk.</p>
   </div>
 
-  <div class="grid2">
-    <div class="panel stack">
-      <svg id="dist" viewBox="0 0 640 260" role="img" aria-label="Score distributions for negative and positive examples with a draggable threshold"></svg>
-      <div class="legend">
-        <span><i class="sw-tp"></i>TP: positive, called positive</span>
-        <span><i class="sw-fn"></i>FN: positive, called negative</span>
-        <span><i class="sw-fp"></i>FP: negative, called positive</span>
-        <span><i class="sw-tn"></i>TN: negative, called negative</span>
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">Should you take an umbrella?</p>
+        <p>You don't know if it will rain. Carrying an umbrella when it stays sunny is a little annoying. Getting soaked without one is <b>much</b> worse.</p>
+        <p>The weather lady says "3 chances in 10 of rain." Rain is less likely than sun, so should you leave the umbrella at home? Not so fast. Getting soaked is so bad that even a 3-in-10 chance of it can be worse than carrying the umbrella every time.</p>
+        <p>That's the whole idea: you think about <b>how likely</b> each thing is <b>and</b> <b>how bad</b> it would be, then pick the choice that is least bad on average. A doctor deciding whether to give a strong medicine does the same thing.</p>
       </div>
-      <div class="row">
-        <label class="ctl" for="tSlider"><span class="top"><span>Threshold τ (score)</span><span class="mono" id="tVal"></span></span>
-          <input type="range" id="tSlider" min="-5" max="5" step="0.01"></label>
-        <label class="ctl" for="dSlider"><span class="top"><span>Class separation</span><span class="mono" id="dVal"></span></span>
-          <input type="range" id="dSlider" min="0" max="4.5" step="0.05"></label>
-        <label class="ctl" for="pSlider"><span class="top"><span>Positives in test set</span><span class="mono" id="pVal"></span></span>
-          <input type="range" id="pSlider" min="0.05" max="0.95" step="0.01"></label>
+      <div data-l="2">
+        <p>The book's example: a doctor must choose between <b>doing nothing</b> and giving an <b>expensive drug with side effects</b> to someone who might have COVID-19. The costs are measured in "quality-adjusted life years" (QALY):</p>
+        <ul>
+          <li>The drug always costs 8 (side effects), sick or not.</li>
+          <li>Doing nothing costs 0 if the patient is healthy, but 60 if a <b>young</b> patient has COVID (they lose a long life) and 10 if an <b>old</b> patient does.</li>
+        </ul>
+        <p>A positive test means about an 80% chance of COVID. For a young positive patient, doing nothing costs on average \(0.8\times60\approx48\), far more than 8, so give the drug. For an old positive patient it's \(0.8\times10\approx8\), which is almost exactly the drug's cost. Doing nothing wins by a hair.</p>
+        <p>"Expected loss" is just each possible cost times its chance, added up. The best choice is the one with the smallest total. Change one number (drug cost, test accuracy) and the best choice can flip. Try it in the Play box.</p>
       </div>
-      <p class="note">Try this: set separation to 0 (the classifier is guessing) and the curve falls onto the diagonal. Then change the share of positives. The humps change size, the counts change, but the ROC curve does not move, because TPR and FPR are each computed within one true class.</p>
-    </div>
-
-    <div class="panel stack">
-      <svg id="roc" viewBox="0 0 340 340" role="img" aria-label="ROC curve with the current operating point"></svg>
-      <div class="stats">
-        <div class="stat"><div class="k">AUC</div><div class="v" id="aucV"></div></div>
-        <div class="stat"><div class="k">EER</div><div class="v" id="eerV"></div></div>
-        <div class="stat"><div class="k">Point (FPR, TPR)</div><div class="v" id="ptV" style="font-size:1rem"></div></div>
+      <div data-l="3">
+        <p>Ingredients: actions \(\mathcal A\), hidden states \(\mathcal H\), a loss \(\ell(h,a)\), and a posterior \(p(h\mid\mathbf x)\). The <b>posterior expected loss</b> or <b>risk</b> of action \(a\) is \(\rho(a\mid\mathbf x)=\sum_h\ell(h,a)\,p(h\mid\mathbf x)\) (Eq. 5.1). The <b>optimal policy</b> (also called the Bayes estimator or Bayes decision rule) is \(\pi^*(\mathbf x)=\arg\min_a\rho(a\mid\mathbf x)\) (Eq. 5.2).</p>
+        <p>In the COVID example the state is (age, disease). Age is observed, so the posterior only spreads over the disease bit. It comes from Bayes' rule with sensitivity 0.875, specificity 0.975 and prevalence 0.1 (§2.3.1): \(p(\text{COVID}\mid+)\approx0.80\), \(p(\text{COVID}\mid-)\approx0.01\). Then each row of Table 5.2 is just a comparison of two numbers.</p>
+        <p>Equivalently, define a <b>utility</b> \(U(h,a)=-\ell(h,a)\) and maximize expected utility (Eq. 5.3, the <b>maximum expected utility principle</b>). Same policy, opposite sign.</p>
+        <p>The policy is fragile near ties: dropping the drug cost to 5, or raising the sensitivity to 0.975 (so \(p(\text{COVID}\mid+)\) goes from 0.80 to 0.81), flips the old-positive decision to "give drug."</p>
       </div>
-      <p class="note"><b>AUC</b> is the shaded area under the curve (1 is perfect, 0.5 is guessing). <b>EER</b> is the error rate where FPR = FNR, found where the curve crosses the dotted line from (0, 1) to (1, 0). Lower is better.</p>
+      <div data-l="4">
+        <ul>
+          <li><b>Pointwise is enough.</b> Minimizing \(\rho(a\mid\mathbf x)\) separately for every \(\mathbf x\) also minimizes the integrated (Bayes) risk \(\mathbb E_{\mathbf x}[\rho(\pi(\mathbf x)\mid\mathbf x)]\), since the integrand is minimized everywhere. That's why decision theory reduces to "compute the posterior, then do an argmin."</li>
+          <li><b>Where losses come from.</b> The vNM theorem says preferences over lotteries that satisfy completeness, transitivity, continuity and independence can be represented by expected utility, with utility unique up to a positive affine map. That's also why scaling or shifting \(\ell\) never changes the policy.</li>
+          <li><b>Calibration matters.</b> The decision uses the posterior only through \(\rho\), so a model whose probabilities are systematically off (e.g., overconfident deep nets) picks wrong actions even with perfect ranking. Temperature scaling or isotonic regression fixes this before thresholding.</li>
+          <li><b>Value of information.</b> A test is worth running only if some outcome changes the action. Untested, a young patient's best action is "nothing," with risk \(0.1\times60=6\lt8\). Tested, the expected risk is \(p(-)\,0.84+p(+)\,8=0.89\times0.84+0.11\times8\approx1.63\), so the test is worth about 4.4 QALY to that patient.</li>
+          <li><b>Risk sensitivity.</b> The book assumes a risk-neutral agent. Risk-averse agents use a concave utility or a risk measure (variance penalty, CVaR), which no longer reduces to an expectation of the raw loss.</li>
+        </ul>
+      </div>
     </div>
   </div>
 
-  <div class="grid2b">
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>The COVID-19 treatment policy, live (Tables 5.1 and 5.2)</h3>
     <div class="panel stack">
-      <h3>Confusion matrix at this τ <span class="muted mono" style="font-size:.85rem" id="cmTotal"></span></h3>
-      <div class="cm" id="labCm"></div>
-      <div class="stack" style="gap:8px">
-        <div class="eyebrow">Each row normalized to 1</div>
-        <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mono neg" style="font-size:.75rem;width:58px;flex:none">Truth 0</span><div class="rowbar" style="flex:1" id="rbNeg"></div></div>
-        <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mono pos" style="font-size:.75rem;width:58px;flex:none">Truth 1</span><div class="rowbar" style="flex:1" id="rbPos"></div></div>
+      <p class="hint">Change the costs or the test's accuracy. Bayes' rule turns each test result into \(p(\text{COVID}\mid\text{test})\), Eq. 5.1 turns that into the risk of each action, and the cheaper action wins (green). The book's defaults reproduce Table 5.2.</p>
+      <div class="two">
+        <div>
+          <div class="ctrl"><label for="cv-prev">prevalence</label><input type="range" id="cv-prev" min="0.01" max="0.5" step="0.01" value="0.1"><output id="cv-prev-o"></output></div>
+          <div class="ctrl"><label for="cv-sens">sensitivity</label><input type="range" id="cv-sens" min="0.5" max="0.995" step="0.005" value="0.875"><output id="cv-sens-o"></output></div>
+          <div class="ctrl"><label for="cv-spec">specificity</label><input type="range" id="cv-spec" min="0.5" max="0.995" step="0.005" value="0.975"><output id="cv-spec-o"></output></div>
+          <div class="ctrl"><label for="cv-cost">drug cost (QALY)</label><input type="range" id="cv-cost" min="0" max="20" step="0.5" value="8"><output id="cv-cost-o"></output></div>
+          <div class="ctrl"><label for="cv-qy">QALY lost, young</label><input type="range" id="cv-qy" min="0" max="80" step="1" value="60"><output id="cv-qy-o"></output></div>
+          <div class="ctrl"><label for="cv-qo">QALY lost, old</label><input type="range" id="cv-qo" min="0" max="40" step="1" value="10"><output id="cv-qo-o"></output></div>
+          <div class="btns" style="margin-top:10px"><span class="lab">presets:</span>
+            <button class="b" data-cv="book">Book (Table 5.2)</button>
+            <button class="b" data-cv="cheap">Drug costs 5</button>
+            <button class="b" data-cv="sens">Sensitivity 0.975</button>
+          </div>
+        </div>
+        <div class="stack" style="gap:8px">
+          <p class="cap">Table 5.1 · loss ℓ(h, a)</p>
+          <div class="tbl-wrap"><table class="t" id="cv-loss"></table></div>
+        </div>
       </div>
-    </div>
-    <div class="panel stack">
-      <h3>What this τ means in words</h3>
-      <div class="story" id="story"></div>
-      <h3>Where should τ go? Let the costs decide</h3>
-      <p class="note">From §5.1.2.2: if a false negative costs <i>c</i> times as much as a false positive, predict positive when p(y = 1 | x) ≥ 1/(1 + c). The green marker shows that threshold on both charts.</p>
-      <label class="ctl" for="cSlider"><span class="top"><span>Cost ratio c = cost(FN) / cost(FP)</span><span class="mono" id="cVal"></span></span>
-        <input type="range" id="cSlider" min="-2.3" max="2.3" step="0.01"></label>
-      <div class="row">
-        <button type="button" id="snapBayes">Move τ to the cost-optimal point</button>
-        <button type="button" class="ghost" id="snapEer">Move τ to the EER point</button>
-      </div>
-      <p class="note mono" id="probEq" style="font-size:.8rem"></p>
+      <p class="cap">Table 5.2 · optimal policy for each observation x = (test, age)</p>
+      <div class="tbl-wrap"><table class="t" id="cv-pol"></table></div>
+      <p class="cap">risk of each action as a function of p(COVID | x); the dots are the four observations</p>
+      <svg id="cv-plot" viewBox="0 0 640 290" role="img" aria-label="Expected loss of doing nothing and of giving the drug as functions of the probability of COVID"></svg>
+      <div class="callout" id="cv-say"></div>
     </div>
   </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equations 5.1 – 5.3</h3>
+    <div class="mathcard">
+      <h4>Risk: average the loss over what you believe</h4>
+      \[ \rho(a\mid\mathbf x)\triangleq\mathbb E_{p(h\mid\mathbf x)}\big[\ell(h,a)\big]=\sum_{h\in\mathcal H}\ell(h,a)\,p(h\mid\mathbf x) \tag{5.1} \]
+      <p>The evidence can be one observation \(\mathbf x\) or a whole data set \(\mathcal D\). Either way, only the posterior enters.</p>
+      <h4>Policy: take the action with the least risk</h4>
+      \[ \pi^*(\mathbf x)=\operatorname*{argmin}_{a\in\mathcal A}\;\mathbb E_{p(h\mid\mathbf x)}\big[\ell(h,a)\big] \tag{5.2} \]
+      \[ \pi^*(\mathbf x)=\operatorname*{argmax}_{a\in\mathcal A}\;\mathbb E_{h}\big[U(h,a)\big],\qquad U(h,a)=-\ell(h,a) \tag{5.3} \]
+      <h4>Worked: the young patient who tests positive</h4>
+      <ol class="steps">
+        <li><div>Bayes' rule: \(p(\text{C}\mid+)=\dfrac{0.875\times0.1}{0.875\times0.1+0.025\times0.9}=\dfrac{0.0875}{0.11}\approx0.795\). <span class="why">Sensitivity × prevalence on top; every way to test positive on the bottom.</span></div></li>
+        <li><div>\(\rho(\text{nothing}\mid\mathbf x)=60\times0.795+0\times0.205\approx47.7\). <span class="why">Only the "has COVID" state costs anything if you do nothing.</span></div></li>
+        <li><div>\(\rho(\text{drugs}\mid\mathbf x)=8\times0.795+8\times0.205=8\). <span class="why">The drug costs 8 in every state, so its risk doesn't depend on the posterior.</span></div></li>
+        <li><div>\(47.7>8\), so \(\pi^*(\mathbf x)=\text{drugs}\). For an old positive patient: \(10\times0.795=7.95\lt 8\), so do nothing. <span class="why">A difference of 0.05 QALY. Tiny changes in the inputs can flip it.</span></div></li>
+      </ol>
+      <div class="mnote">The general rule for this example: give the drug when \(\text{QALY}\times p(\text{C}\mid\mathbf x)>\text{drug cost}\), i.e. when \(p(\text{C}\mid\mathbf x)>8/60\approx0.13\) for the young and \(>8/10=0.8\) for the old. Those are the crossing points in the Play plot.</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>Loss, risk, policy</h3><div class="quizbox" data-quiz="basics"></div></div>
 </section>
 
-<!-- ============ 2. BY HAND ============ -->
-<section id="byhand">
-  <div class="sec-head">
-    <div class="eyebrow">Experiment 2</div>
-    <h2>Calculate an ROC curve by hand</h2>
-    <p class="muted">With a real test set you have a finite list of scored examples. The recipe: sort by score from high to low, start with τ above every score, then lower τ past one example at a time. Each positive you pass moves the curve <b>up</b> by 1/P. Each negative moves it <b>right</b> by 1/N.</p>
+<!-- ============ 5.1.2–5.1.2.1 ZERO-ONE ============ -->
+<section class="sec" id="zeroone">
+  <div class="sec-head"><span class="secnum">§5.1.2–5.1.2.1</span><h2>Zero-one loss: the best guess is the most probable label (MAP)</h2></div>
+  <div class="intro">
+    <p>Now the hidden state is a class label \(y^*\in\{1,\dots,C\}\) and the action is a predicted label \(\hat y\). The simplest loss charges 1 for any mistake and 0 for a correct answer. Then the risk of guessing \(\hat y\) is just the chance that \(\hat y\) is wrong, and the best guess is the label with the largest posterior probability.</p>
   </div>
-  <div class="panel stack">
-    <svg id="strip" viewBox="0 0 640 100" role="img" aria-label="Scored examples on a 0 to 1 line with the current threshold"></svg>
-    <div class="row">
-      <button type="button" class="ghost" id="hBack">◀ Back</button>
-      <button type="button" id="hNext">Lower τ past the next example ▶</button>
-      <button type="button" class="ghost" id="hPlay">Play all</button>
-      <button type="button" class="ghost" id="hReset">Reset</button>
-      <button type="button" class="ghost" id="hRand">New random test set</button>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">Guess the animal behind the curtain.</p>
+        <p>You lose one sticker for every wrong guess. A right guess costs nothing. All mistakes are equally bad.</p>
+        <p>If you know there's a cat behind the curtain half the time, a dog some of the time and a rabbit only a little, the smart guess is always "cat." It's the guess that is wrong least often.</p>
+      </div>
+      <div data-l="2">
+        <p>Say a picture is a cat with probability 0.5, a dog with 0.3, a rabbit with 0.2. If every mistake costs 1 point:</p>
+        <ul><li>Guess cat: wrong with probability 0.5, so expected loss 0.5.</li><li>Guess dog: wrong with probability 0.7.</li><li>Guess rabbit: wrong with probability 0.8.</li></ul>
+        <p>Expected loss = 1 − (chance you're right). Making that small means making the chance you're right big. So pick the most likely class. That's what almost every classifier does when it outputs "the label with the highest score."</p>
+      </div>
+      <div data-l="3">
+        <p>Zero-one loss is \(\ell_{01}(y^*,\hat y)=\mathbb I(y^*\ne\hat y)\) (Eq. 5.5), the 2×2 table in Eq. 5.4 with 1s off the diagonal. Its risk is \(\rho(\hat y\mid\mathbf x)=p(\hat y\ne y^*\mid\mathbf x)=1-p(y^*=\hat y\mid\mathbf x)\) (Eq. 5.6), so the optimal policy is \(\pi(\mathbf x)=\arg\max_y p(y\mid\mathbf x)\) (Eq. 5.7): the <b>mode</b> of the posterior, the <b>MAP estimate</b>.</p>
+        <p>The posterior includes the prior, so MAP is not the same as picking the class with the highest likelihood \(p(\mathbf x\mid y)\). Turn up class B's prior in the Play box: its region grows, and the "ignore the prior" rule gets worse.</p>
+        <p>The average error of the MAP rule, \(1-\mathbb E_{\mathbf x}[\max_y p(y\mid\mathbf x)]\), is the <b>Bayes error</b>: no classifier can beat it with these class distributions.</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>Bayes-optimal classifier.</b> MAP under the true posterior attains the Bayes error \(R^*=\mathbb E_{\mathbf x}[1-\max_y p(y\mid\mathbf x)]\). Plug-in classifiers \(\arg\max_y\hat p(y\mid\mathbf x)\) have excess risk bounded by \(\mathbb E\|\hat p-p\|_1\), so you don't need calibrated probabilities to classify well, only the right argmax.</li>
+          <li><b>Surrogates.</b> 0-1 loss is non-convex and has zero gradient almost everywhere. Log loss, hinge and exponential loss are <i>classification-calibrated</i> (Bartlett, Jordan &amp; McAuliffe 2006): minimizing them drives the 0-1 risk to \(R^*\).</li>
+          <li><b>Continuous parameters.</b> For real-valued \(\theta\), "0-1 loss" has to be a limit of \(\mathbb I(|\theta-\hat\theta|>\epsilon)\) as \(\epsilon\to0\), and MAP then depends on the parameterization (densities change under reparameterization; modes move). For discrete labels there's no such problem.</li>
+          <li><b>Other losses, other estimators:</b> squared loss gives the posterior mean, absolute loss the posterior median.</li>
+        </ul>
+      </div>
     </div>
-    <div class="callout" id="hExplain"></div>
   </div>
-  <div class="grid2b">
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>Three classes along a line: drag the probe</h3>
     <div class="panel stack">
-      <h3 id="hTau"></h3>
-      <div class="tbl-wrap"><table id="hTable"></table></div>
-    </div>
-    <div class="panel stack">
-      <svg id="hRoc" viewBox="0 0 340 340" role="img" aria-label="ROC curve built step by step"></svg>
-      <div class="stack" id="hCounts" style="gap:6px"></div>
+      <p class="hint">Each class has a Gaussian class-conditional density, and Bayes' rule turns them into the posteriors drawn here. <b>Drag across the plot</b> to move the probe \(x\). The bars show \(p(y\mid x)\) and the zero-one risk \(\rho(\hat y\mid x)=1-p(\hat y\mid x)\); the smallest risk is always the tallest posterior. The strip under the axis colors each \(x\) by its MAP label.</p>
+      <div class="two">
+        <svg id="zo-plot" viewBox="0 0 560 300" role="img" aria-label="Posterior probability of three classes along x with a draggable probe"></svg>
+        <div class="stack" style="gap:10px">
+          <p class="cap" id="zo-xcap"></p>
+          <div class="postbars" id="zo-bars"></div>
+          <div class="ctrl"><label for="zo-pri">prior of class B</label><input type="range" id="zo-pri" min="0.05" max="0.9" step="0.01" value="0.34"><output id="zo-pri-o"></output></div>
+          <div class="stats auto">
+            <div class="stat g"><div class="k">MAP error (Bayes)</div><div class="v" id="zo-e1"></div></div>
+            <div class="stat"><div class="k">ignore prior</div><div class="v" id="zo-e2"></div></div>
+            <div class="stat"><div class="k">always B</div><div class="v" id="zo-e3"></div></div>
+          </div>
+        </div>
+      </div>
+      <p class="note">"Ignore prior" picks argmax of the likelihood \(p(x\mid y)\); "always B" ignores \(x\). Both errors are computed exactly by integrating over \(x\). MAP is never worse.</p>
     </div>
   </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equations 5.4 – 5.7</h3>
+    <div class="mathcard">
+      <h4>The loss table</h4>
+      \[ \begin{array}{c|cc} & \hat y=0 & \hat y=1\\\hline y^*=0 & 0 & 1\\ y^*=1 & 1 & 0\end{array} \tag{5.4} \]
+      \[ \ell_{01}(y^*,\hat y)=\mathbb I\left(y^*\ne\hat y\right) \tag{5.5} \]
+      <h4>Its risk</h4>
+      <ol class="steps">
+        <li><div>\(\rho(\hat y\mid\mathbf x)=\sum_{y^*}\mathbb I(y^*\ne\hat y)\,p(y^*\mid\mathbf x)\). <span class="why">Eq. 5.1 with the indicator as the loss.</span></div></li>
+        <li><div>The indicator keeps every \(y^*\) except \(\hat y\), so the sum is \(\sum_{y^*\ne\hat y}p(y^*\mid\mathbf x)\). <span class="why">That's the probability of being wrong.</span></div></li>
+        <li><div>Probabilities add to 1, so it equals \(1-p(\hat y\mid\mathbf x)\).</div></li>
+      </ol>
+      \[ \rho(\hat y\mid\mathbf x)=p(\hat y\ne y^*\mid\mathbf x)=1-p(y^*=\hat y\mid\mathbf x) \tag{5.6} \]
+      \[ \pi(\mathbf x)=\operatorname*{argmax}_{y\in\mathcal Y}\;p(y\mid\mathbf x) \tag{5.7} \]
+      <div class="mnote">MAP = mode of the posterior. With Bayes' rule, \(p(y\mid\mathbf x)\propto p(\mathbf x\mid y)\,p(y)\), so priors shift the decision boundaries. In the Play box the boundaries are where two posterior curves cross.</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>Zero-one loss</h3><div class="quizbox" data-quiz="zeroone"></div></div>
 </section>
 
-<!-- ============ 3. RATES ============ -->
-<section id="rates">
-  <div class="sec-head">
-    <div class="eyebrow">Experiment 3</div>
-    <h2>TPR, FPR, TNR, FNR: four rates, two rows</h2>
-    <p class="muted">All four rates divide by a <b>row</b> of the confusion matrix, meaning they condition on the true label: p(ŷ | y). Pick a rate to see which cell is on top of the fraction and which row is on the bottom. Precision is included as a contrast because it divides by a <b>column</b> instead.</p>
+<!-- ============ 5.1.2.2 COST-SENSITIVE ============ -->
+<section class="sec" id="cost">
+  <div class="sec-head"><span class="secnum">§5.1.2.2</span><h2>Cost-sensitive classification: unequal mistakes move the threshold</h2></div>
+  <div class="intro">
+    <p>In binary problems the two mistakes rarely cost the same. Missing a cancer (a <b>false negative</b>) is worse than a needless biopsy (a <b>false positive</b>). Write the losses as a 2×2 matrix \(\ell_{y^*\hat y}\). Comparing the two risks gives a threshold on \(p_1=p(y^*=1\mid\mathbf x)\), and if a false negative costs \(c\) times a false positive, the threshold is \(1/(1+c)\).</p>
   </div>
-  <div class="panel stack">
-    <div class="chips" id="decChips" role="group" aria-label="Choose a rate"></div>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">Why a smoke alarm beeps at burnt toast.</p>
+        <p>A beep when there's no fire is annoying. No beep when there <b>is</b> a fire is terrible. So the alarm is built to beep even when it's only a little bit worried.</p>
+        <p>When one mistake is much worse than the other, you say "yes, danger!" sooner, even though you'll have more false alarms.</p>
+      </div>
+      <div data-l="2">
+        <p>Suppose missing a sick person costs 2 points and a false alarm costs 1 point. A test says the chance of sickness is \(p\).</p>
+        <ul>
+          <li>If you say "healthy," you lose 2 points with chance \(p\): expected loss \(2p\).</li>
+          <li>If you say "sick," you lose 1 point with chance \(1-p\): expected loss \(1-p\).</li>
+        </ul>
+        <p>Say "sick" when \(1-p\le 2p\), i.e. when \(p\ge 1/3\). The usual 50% cutoff is only right when both mistakes cost the same. In general, if a miss costs \(c\) times a false alarm, the cutoff is \(1/(1+c)\).</p>
+      </div>
+      <div data-l="3">
+        <p>With loss matrix \(\begin{pmatrix}\ell_{00}&\ell_{01}\\\ell_{10}&\ell_{11}\end{pmatrix}\) (rows \(y^*\), columns \(\hat y\)), \(\ell_{01}\) is the false-positive cost and \(\ell_{10}\) the false-negative cost. Choose \(\hat y=0\) iff \(\rho(0\mid\mathbf x)\lt\rho(1\mid\mathbf x)\), i.e. \(\ell_{00}p_0+\ell_{10}p_1\lt\ell_{01}p_0+\ell_{11}p_1\) (Eq. 5.9).</p>
+        <p>With zero cost for correct answers, this becomes \(p_1\lt\ell_{01}/(\ell_{01}+\ell_{10})\) (Eq. 5.10), and with \(\ell_{10}=c\,\ell_{01}\) the cutoff is \(1/(1+c)\). For \(c=2\), predict positive once \(p_1\ge1/3\).</p>
+        <p>Both risks are straight lines in \(p_1\); the threshold is where they cross. The empirical panel in Play checks it: on 2,000 simulated cases with calibrated probabilities, the threshold that minimizes the actual average cost lands near the formula.</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>General threshold.</b> With nonzero diagonal, predict 1 iff \(p_1\ge\dfrac{\ell_{01}-\ell_{00}}{(\ell_{01}-\ell_{00})+(\ell_{10}-\ell_{11})}\). Only <i>regrets</i> (cost of a wrong answer minus cost of the right one in the same row) matter. Adding a constant to a row changes nothing (Elkan 2001).</li>
+          <li><b>Calibration is the premise.</b> The cutoff is on the true posterior. With a miscalibrated score you must re-tune the threshold on validation data, or recalibrate first.</li>
+          <li><b>Prior shift.</b> If deployment prevalence \(\pi'\) differs from training prevalence \(\pi\), correct the log-odds by \(\log\frac{\pi'}{1-\pi'}-\log\frac{\pi}{1-\pi}\) before thresholding. Equivalently, re-weight or re-sample the training classes.</li>
+          <li><b>ROC link.</b> Expected cost is \(p(y{=}1)\,\ell_{10}(1-\text{TPR})+p(y{=}0)\,\ell_{01}\,\text{FPR}\). Its iso-cost lines in ROC space have slope \(\dfrac{p(y{=}0)\,\ell_{01}}{p(y{=}1)\,\ell_{10}}\); the optimal operating point is where such a line touches the curve. The green diamond in §5.1.3 is that point.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>Two straight lines and a real cost curve</h3>
+    <div class="panel stack">
+      <p class="hint">Set the four entries of the loss matrix (Eq. 5.8). <b>Left:</b> the risk of each action as a function of \(p_1\); the cheaper one (bold) is the decision, and they cross at the threshold. <b>Right:</b> 2,000 simulated cases with calibrated \(p_1\) (fixed seed). For every possible threshold \(t\) we apply "predict 1 iff \(p_1\ge t\)" and average the actual loss.</p>
+      <div class="two-even">
+        <div>
+          <div class="ctrl"><label for="cs-l00">ℓ₀₀ (TN cost)</label><input type="range" id="cs-l00" min="0" max="10" step="0.5" value="0"><output id="cs-l00-o"></output></div>
+          <div class="ctrl"><label for="cs-l01">ℓ₀₁ (FP cost)</label><input type="range" id="cs-l01" min="0" max="10" step="0.5" value="1"><output id="cs-l01-o"></output></div>
+        </div>
+        <div>
+          <div class="ctrl"><label for="cs-l10">ℓ₁₀ (FN cost)</label><input type="range" id="cs-l10" min="0" max="10" step="0.5" value="2"><output id="cs-l10-o"></output></div>
+          <div class="ctrl"><label for="cs-l11">ℓ₁₁ (TP cost)</label><input type="range" id="cs-l11" min="0" max="10" step="0.5" value="0"><output id="cs-l11-o"></output></div>
+        </div>
+      </div>
+      <div class="btns"><span class="lab">presets:</span>
+        <button class="b" data-cs="0,1,1,0">c = 1 (zero-one)</button>
+        <button class="b" data-cs="0,1,2,0">c = 2 (book)</button>
+        <button class="b" data-cs="0,1,9,0">c = 9</button>
+        <button class="b" data-cs="0,4,1,0">FP 4× worse</button>
+        <button class="b" data-cs="2,3,4,2">+2 on the diagonal</button>
+      </div>
+      <div class="two-even">
+        <svg id="cs-risk" viewBox="0 0 340 300" role="img" aria-label="Risk of predicting 0 and predicting 1 as lines in p1"></svg>
+        <svg id="cs-emp" viewBox="0 0 340 300" role="img" aria-label="Average simulated loss as a function of the threshold"></svg>
+      </div>
+      <div class="stats auto">
+        <div class="stat g"><div class="k">formula threshold</div><div class="v" id="cs-t"></div></div>
+        <div class="stat"><div class="k">best t on the data</div><div class="v" id="cs-tb"></div></div>
+        <div class="stat g"><div class="k">avg loss at formula t</div><div class="v" id="cs-lf"></div></div>
+        <div class="stat"><div class="k">avg loss at t = 0.5</div><div class="v" id="cs-lh"></div></div>
+      </div>
+      <div class="callout" id="cs-say"></div>
+    </div>
+  </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equations 5.8 – 5.10</h3>
+    <div class="mathcard">
+      \[ \begin{pmatrix}\ell_{00} & \ell_{01}\\ \ell_{10} & \ell_{11}\end{pmatrix}\qquad\text{(row = truth }y^*\text{, column = guess }\hat y\text{)} \tag{5.8} \]
+      <p>Let \(p_0=p(y^*=0\mid\mathbf x)\) and \(p_1=1-p_0\).</p>
+      <ol class="steps">
+        <li><div>\(\rho(\hat y=0\mid\mathbf x)=\ell_{00}p_0+\ell_{10}p_1\) and \(\rho(\hat y=1\mid\mathbf x)=\ell_{01}p_0+\ell_{11}p_1\). <span class="why">Eq. 5.1, one column of the matrix at a time.</span></div></li>
+        <li><div>Choose 0 iff the first is smaller: <span class="why">that's Eq. 5.9.</span>
+          \[ \ell_{00}p_0+\ell_{10}p_1\lt\ell_{01}p_0+\ell_{11}p_1 \tag{5.9} \]</div></li>
+        <li><div>Set \(\ell_{00}=\ell_{11}=0\): \(\ell_{10}p_1\lt\ell_{01}(1-p_1)\), so \(p_1(\ell_{01}+\ell_{10})\lt\ell_{01}\):
+          \[ p_1\lt\frac{\ell_{01}}{\ell_{01}+\ell_{10}} \tag{5.10} \]</div></li>
+        <li><div>With \(\ell_{10}=c\,\ell_{01}\) the \(\ell_{01}\) cancels: pick 0 iff \(p_1\lt\dfrac{1}{1+c}\). <span class="why">\(c=2\Rightarrow\) threshold \(1/3\). \(c=1\Rightarrow 1/2\), which is zero-one loss again.</span></div></li>
+      </ol>
+      <div class="mnote">Only the scale-free ratio \(c\) matters, not the units. Doubling every cost leaves the decision alone.</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>Cost-sensitive classification</h3><div class="quizbox" data-quiz="cost"></div></div>
+</section>
+
+<!-- ============ 5.1.2.3 REJECT ============ -->
+<section class="sec" id="reject">
+  <div class="sec-head"><span class="secnum">§5.1.2.3</span><h2>The reject option: sometimes the best answer is "I don't know"</h2></div>
+  <div class="intro">
+    <p>Add one more action, <b>reject</b> (action 0), that costs \(\lambda_r\) no matter the truth, while a wrong label costs \(\lambda_e\). Answering with the most probable class risks \(\lambda_e(1-p^*)\). So answer only when the top class is probable enough: \(p^*>\lambda^*=1-\lambda_r/\lambda_e\). That's <b>Chow's rule</b>. It matters most where mistakes are expensive, as in medicine and finance.</p>
+  </div>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">On a quiz show, you're allowed to say "pass."</p>
+        <p>A wrong answer loses 10 points. Saying "pass" loses only 2. If you're pretty sure, answer. If you're just guessing, pass.</p>
+        <p>The computer Watson played the game show <i>Jeopardy!</i> this way. It only pressed the buzzer when it felt sure enough, and it beat the best human champions.</p>
+      </div>
+      <div data-l="2">
+        <p>Let \(p\) be how sure you are of your best answer. With a 10-point penalty for being wrong, answering loses \(10(1-p)\) points on average. Passing always loses 2.</p>
+        <p>Answer when \(10(1-p)\lt2\), i.e. when \(p>0.8\). The cutoff is \(1-\frac{\text{pass cost}}{\text{wrong cost}}=1-\frac{2}{10}=0.8\).</p>
+        <p>If passing is cheap, you pass a lot. If passing costs as much as a wrong answer, you never pass; you might as well guess.</p>
+      </div>
+      <div data-l="3">
+        <p>Actions \(\mathcal A=\mathcal Y\cup\{0\}\). The loss (Eq. 5.11) is 0 for a correct label, \(\lambda_r\) for rejecting, \(\lambda_e\) for a wrong label. Risks: label \(c\) costs \(\lambda_e(1-p(c\mid\mathbf x))\), minimized by the MAP label \(y^*\) with risk \(\lambda_e(1-p^*)\); reject costs \(\lambda_r\).</p>
+        <p>Answer iff \(\lambda_e(1-p^*)\lt\lambda_r\iff p^*>1-\lambda_r/\lambda_e=\lambda^*\) (Eqs. 5.12–5.15). In Figure 5.1 (reproduced in Play) the reject region is the band in the middle where neither class's posterior clears \(\lambda^*\).</p>
+        <p>Edge cases: \(\lambda_r\ge\lambda_e\Rightarrow\lambda^*\le0\), never reject. \(\lambda_r=0\Rightarrow\lambda^*=1\), reject unless certain. With \(C\) classes, \(p^*\ge1/C\) always, so if \(\lambda^*\lt1/C\) nothing is ever rejected.</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>Error–reject tradeoff.</b> Chow (1970) shows that sweeping \(\lambda^*\) traces the optimal curve of error rate on accepted points vs rejection rate. Modern <i>selective classification</i> plots <b>risk–coverage</b> curves and learns the selector (Geifman &amp; El-Yaniv 2017; SelectiveNet).</li>
+          <li><b>Needs calibration.</b> \(p^*\) must be a real probability. Softmax confidence of a deep net is often overconfident, so thresholds are tuned on held-out data or after temperature scaling.</li>
+          <li><b>Aleatoric vs epistemic.</b> Chow's rule rejects where classes overlap (aleatoric). Inputs far from the training data can get confident but wrong posteriors; out-of-distribution detection or Bayesian/ensemble uncertainty targets that case.</li>
+          <li><b>Relatives.</b> Learning to defer (send hard cases to a human expert whose cost depends on the case), and conformal prediction (output a label <i>set</i> with coverage guarantees; a set with more than one label is a soft reject).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>Figure 5.1, live: where to say "I don't know"</h3>
+    <div class="panel stack">
+      <p class="hint">Two classes along \(x\). The dashed line is \(\lambda^*=1-\lambda_r/\lambda_e\); wherever neither posterior rises above it, the optimal action is <b style="color:var(--rej)">reject</b>. <b>Drag across the plot</b> to compare the three risks at one \(x\). Below: 4,000 simulated cases (fixed seed) scored with the rule.</p>
+      <div class="two-even">
+        <div>
+          <div class="ctrl"><label for="rj-lr">λ_r (reject cost)</label><input type="range" id="rj-lr" min="0" max="10" step="0.1" value="2"><output id="rj-lr-o"></output></div>
+          <div class="ctrl"><label for="rj-le">λ_e (error cost)</label><input type="range" id="rj-le" min="0.5" max="10" step="0.1" value="10"><output id="rj-le-o"></output></div>
+          <div class="ctrl"><label for="rj-k">posterior slope k</label><input type="range" id="rj-k" min="0.4" max="4" step="0.05" value="1.4"><output id="rj-k-o"></output></div>
+        </div>
+        <div class="stack" style="gap:8px">
+          <p class="cap" id="rj-xcap"></p>
+          <div class="postbars" id="rj-bars"></div>
+        </div>
+      </div>
+      <svg id="rj-plot" viewBox="0 0 640 280" role="img" aria-label="Posteriors of two classes with the reject threshold and reject region"></svg>
+      <div class="stats auto">
+        <div class="stat rj"><div class="k nt">λ* = 1 − λ_r/λ_e</div><div class="v" id="rj-ls"></div></div>
+        <div class="stat"><div class="k">coverage</div><div class="v" id="rj-cov"></div></div>
+        <div class="stat"><div class="k">error if answered</div><div class="v" id="rj-ea"></div></div>
+        <div class="stat"><div class="k">error, no reject</div><div class="v" id="rj-e0"></div></div>
+        <div class="stat g"><div class="k">avg loss, Chow</div><div class="v" id="rj-l1"></div></div>
+        <div class="stat"><div class="k">avg loss, never reject</div><div class="v" id="rj-l0"></div></div>
+      </div>
+      <p class="cap">average loss on the 4,000 cases if you answer only when p* exceeds a threshold λ (green dot: Chow's λ*)</p>
+      <svg id="rj-curve" viewBox="0 0 640 200" role="img" aria-label="Average loss as a function of the rejection threshold"></svg>
+    </div>
+  </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equations 5.11 – 5.15</h3>
+    <div class="mathcard">
+      \[ \ell(y^*,a)=\begin{cases}0 & \text{if } y^*=a \text{ and } a\in\{1,\dots,C\}\\ \lambda_r & \text{if } a=0\\ \lambda_e & \text{otherwise}\end{cases} \tag{5.11} \]
+      <ol class="steps">
+        <li><div>Risk of answering \(c\): \(\rho(c\mid\mathbf x)=\lambda_e\,(1-p(c\mid\mathbf x))\). <span class="why">You pay \(\lambda_e\) whenever the truth is anything other than \(c\).</span></div></li>
+        <li><div>The best label is the MAP label \(y^*\), with risk \(\lambda_e(1-p^*)\). <span class="why">Same argument as zero-one loss, scaled by \(\lambda_e\).</span></div></li>
+        <li><div>Risk of rejecting: \(\rho(0\mid\mathbf x)=\lambda_r\). <span class="why">Doesn't depend on the truth.</span></div></li>
+        <li><div>Answer iff \(\lambda_e(1-p^*)\lt\lambda_r\iff p^*>1-\lambda_r/\lambda_e\). <span class="why">This is Exercise 5.1.</span></div></li>
+      </ol>
+      \[ a^*=\begin{cases}y^* & \text{if } p^*>\lambda^*\\ \text{reject} & \text{otherwise}\end{cases} \tag{5.12} \]
+      \[ y^*=\operatorname*{argmax}_{y\in\{1,\dots,C\}}p(y\mid\mathbf x) \tag{5.13} \]
+      \[ p^*=p(y^*\mid\mathbf x)=\max_{y\in\{1,\dots,C\}}p(y\mid\mathbf x) \tag{5.14} \]
+      \[ \lambda^*=1-\frac{\lambda_r}{\lambda_e} \tag{5.15} \]
+      <div class="mnote">Example: \(\lambda_r=2,\ \lambda_e=10\Rightarrow\lambda^*=0.8\). Answer only when the top class has more than 80% probability. In the two-class plot the reject band is \(|x|\lt\operatorname{logit}(\lambda^*)/k\) for slope \(k\).</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>The reject option</h3><div class="quizbox" data-quiz="reject"></div></div>
+</section>
+
+<!-- ============ 5.1.3 ROC ============ -->
+<section class="sec" id="roccurves">
+  <div class="sec-head"><span class="secnum">§5.1.3</span><h2>ROC curves: try every threshold at once</h2></div>
+  <div class="intro">
+    <p>§5.1.2.2 picked <i>one</i> threshold from the costs. If the costs are unknown or will change, sweep all thresholds instead. Each one gives a confusion matrix and a point (FPR, TPR). Joining those points gives the <b>receiver operating characteristic</b> (ROC) curve.</p>
+  </div>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">A fishing net with adjustable holes.</p>
+        <p>Big holes: you catch only the biggest fish and almost no junk, but lots of fish swim away. Tiny holes: you catch every fish, plus old boots and seaweed.</p>
+        <p>The ROC curve is a picture of every hole size at once. Going along the curve, you catch more fish (up) but also more junk (right). A great net goes straight up first: lots of fish, almost no junk.</p>
+      </div>
+      <div data-l="2">
+        <p>A classifier gives each example a score. You choose a cutoff: above it, say "positive." Each cutoff gives two numbers:</p>
+        <ul><li><b>TPR</b>: what fraction of the real positives you caught.</li><li><b>FPR</b>: what fraction of the real negatives you falsely flagged.</li></ul>
+        <p>Plot (FPR, TPR) for every cutoff and connect the dots. A very high cutoff flags nothing: (0, 0). A very low one flags everything: (1, 1). The closer the curve hugs the top-left corner, the better the classifier separates the classes. A coin flip gives the diagonal.</p>
+      </div>
+      <div data-l="3">
+        <p>For a threshold \(\tau\) the book's rule is \(\hat y_\tau(\mathbf x)=\mathbb I(p(y=1\mid\mathbf x)\ge1-\tau)\) (Eq. 5.16). Each \(\tau\) gives \(\text{TPR}_\tau\) and \(\text{FPR}_\tau\) (Eqs. 5.18–5.19); the ROC curve plots TPR against FPR as an implicit function of \(\tau\).</p>
+        <p>The curve only depends on how the scores <b>rank</b> the examples, so any strictly increasing transform of the score gives the same curve. And because TPR and FPR each divide by one true class, the curve doesn't change when you change the class balance (Experiment 1's "positives" slider).</p>
+        <p>Each cost ratio \(c\) picks one point on the curve (the green diamond). On a finite test set the curve is a staircase: each positive steps up \(1/P\), each negative steps right \(1/N\) (Experiment 2).</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>Neyman–Pearson.</b> At any fixed FPR, the highest TPR comes from thresholding the likelihood ratio \(p(\mathbf x\mid y{=}1)/p(\mathbf x\mid y{=}0)\), equivalently the true posterior. So the true-posterior ROC dominates every other classifier's ROC.</li>
+          <li><b>Slope = likelihood ratio.</b> For a score \(s\) with class densities \(f_1,f_0\), \(d\,\text{TPR}/d\,\text{FPR}=f_1(t)/f_0(t)\) at threshold \(t\). A proper (optimal) ROC is therefore concave. Non-concave stretches mean the score isn't monotone in the likelihood ratio.</li>
+          <li><b>Convex hull.</b> Randomizing between two operating points reaches any point on the segment between them, so the achievable set is the convex hull (ROCCH, Provost &amp; Fawcett 2001). Only hull vertices can be cost-optimal.</li>
+          <li><b>Binormal model</b> (used in Experiment 1): negatives \(\mathcal N(-d/2,1)\), positives \(\mathcal N(d/2,1)\). Then \(\text{TPR}=\Phi(d-\Phi^{-1}(1-\text{FPR}))\), AUC \(=\Phi(d/\sqrt2)\), EER \(=\Phi(-d/2)\).</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="block play" id="lab"><h3 class="blabel"><span class="tag">Play</span>Experiment 1 · Drag the threshold and watch the point move</h3>
+    <p class="hint">The two humps are the classifier's scores for examples that are <b class="neg">truly negative (y = 0)</b> and <b class="pos">truly positive (y = 1)</b>. Everything right of τ gets predicted positive. Drag the black line on the left chart, or drag along the curve on the right. (Here τ is a cutoff on the score itself; see the Math box for how that relates to the book's τ.)</p>
+    <div class="grid2">
+      <div class="panel stack">
+        <svg id="dist" viewBox="0 0 640 260" role="img" aria-label="Score distributions for negative and positive examples with a draggable threshold"></svg>
+        <div class="legend">
+          <span><i class="sw-tp"></i>TP: positive, called positive</span>
+          <span><i class="sw-fn"></i>FN: positive, called negative</span>
+          <span><i class="sw-fp"></i>FP: negative, called positive</span>
+          <span><i class="sw-tn"></i>TN: negative, called negative</span>
+        </div>
+        <div class="row">
+          <label class="ctl" for="tSlider"><span class="top"><span>Threshold τ (score)</span><span class="mono" id="tVal"></span></span>
+            <input type="range" id="tSlider" min="-5" max="5" step="0.01"></label>
+          <label class="ctl" for="dSlider"><span class="top"><span>Class separation</span><span class="mono" id="dVal"></span></span>
+            <input type="range" id="dSlider" min="0" max="4.5" step="0.05"></label>
+          <label class="ctl" for="pSlider"><span class="top"><span>Positives in test set</span><span class="mono" id="pVal"></span></span>
+            <input type="range" id="pSlider" min="0.05" max="0.95" step="0.01"></label>
+        </div>
+        <p class="note">Try this: set separation to 0 (the classifier is guessing) and the curve falls onto the diagonal. Then change the share of positives. The humps change size, the counts change, but the ROC curve does not move, because TPR and FPR are each computed within one true class.</p>
+      </div>
+
+      <div class="panel stack">
+        <svg id="roc" viewBox="0 0 340 340" role="img" aria-label="ROC curve with the current operating point"></svg>
+        <div class="stats">
+          <div class="stat"><div class="k">AUC</div><div class="v" id="aucV"></div></div>
+          <div class="stat"><div class="k">EER</div><div class="v" id="eerV"></div></div>
+          <div class="stat"><div class="k">Point (FPR, TPR)</div><div class="v" id="ptV" style="font-size:1rem"></div></div>
+        </div>
+        <p class="note"><b>AUC</b> is the shaded area under the curve (1 is perfect, 0.5 is guessing). <b>EER</b> is the error rate where FPR = FNR, found where the curve crosses the dotted line from (0, 1) to (1, 0). Lower is better. More in <a href="#summary">§5.1.3.2</a>.</p>
+      </div>
+    </div>
+
     <div class="grid2b">
-      <div class="stack">
-        <div class="cm dec" id="decCm"></div>
-        <p class="note">Example: a screening test applied to 100 people, 20 of whom are truly positive.</p>
+      <div class="panel stack">
+        <h3>Confusion matrix at this τ <span class="muted mono" style="font-size:.85rem" id="cmTotal"></span></h3>
+        <div class="cm" id="labCm"></div>
+        <div class="stack" style="gap:8px">
+          <div class="eyebrow">Each row normalized to 1</div>
+          <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mono neg" style="font-size:.75rem;width:58px;flex:none">Truth 0</span><div class="rowbar" style="flex:1" id="rbNeg"></div></div>
+          <div class="row" style="gap:8px;flex-wrap:nowrap"><span class="mono pos" style="font-size:.75rem;width:58px;flex:none">Truth 1</span><div class="rowbar" style="flex:1" id="rbPos"></div></div>
+        </div>
       </div>
-      <div class="stack" id="decInfo"></div>
+      <div class="panel stack">
+        <h3>What this τ means in words</h3>
+        <div class="story" id="story"></div>
+        <h3>Where should τ go? Let the costs decide</h3>
+        <p class="note">From <a href="#cost">§5.1.2.2</a>: if a false negative costs <i>c</i> times as much as a false positive, predict positive when p(y = 1 | x) ≥ 1/(1 + c). The green marker shows that threshold on both charts.</p>
+        <label class="ctl" for="cSlider"><span class="top"><span>Cost ratio c = cost(FN) / cost(FP)</span><span class="mono" id="cVal"></span></span>
+          <input type="range" id="cSlider" min="-2.3" max="2.3" step="0.01"></label>
+        <div class="row">
+          <button type="button" id="snapBayes">Move τ to the cost-optimal point</button>
+          <button type="button" class="ghost" id="snapEer">Move τ to the EER point</button>
+        </div>
+        <p class="note mono" id="probEq" style="font-size:.8rem"></p>
+      </div>
     </div>
   </div>
-  <div class="panel stack">
-    <h3>How to read the names</h3>
-    <p class="note" style="color:var(--ink)">The <b>last</b> word before "rate" is what the classifier <b>predicted</b>. The <b>first</b> word says whether that prediction was <b>right</b>. The denominator is everyone who truly belongs to the same class as that cell.</p>
-    <div class="rule">
-      <div><b class="pos">TPR</b>predicted Positive, correctly. So truly positive. ÷ all truly positive (P).</div>
-      <div><b class="pos">FNR</b>predicted Negative, wrongly. So truly positive. ÷ all truly positive (P).</div>
-      <div><b class="neg">FPR</b>predicted Positive, wrongly. So truly negative. ÷ all truly negative (N).</div>
-      <div><b class="neg">TNR</b>predicted Negative, correctly. So truly negative. ÷ all truly negative (N).</div>
+
+  <div class="block play" id="byhand"><h3 class="blabel"><span class="tag">Play</span>Experiment 2 · Calculate an ROC curve by hand</h3>
+    <p class="hint">With a real test set you have a finite list of scored examples. The recipe: sort by score from high to low, start with τ above every score, then lower τ past one example at a time. Each positive you pass moves the curve <b>up</b> by 1/P. Each negative moves it <b>right</b> by 1/N.</p>
+    <div class="panel stack">
+      <svg id="strip" viewBox="0 0 640 100" role="img" aria-label="Scored examples on a 0 to 1 line with the current threshold"></svg>
+      <div class="row">
+        <button type="button" class="ghost" id="hBack">◀ Back</button>
+        <button type="button" id="hNext">Lower τ past the next example ▶</button>
+        <button type="button" class="ghost" id="hPlay">Play all</button>
+        <button type="button" class="ghost" id="hReset">Reset</button>
+        <button type="button" class="ghost" id="hRand">New random test set</button>
+      </div>
+      <div class="callout" id="hExplain"></div>
     </div>
-    <p class="note">That gives two pairs that always add to 1: <b>TPR + FNR = 1</b> (the positive row) and <b>FPR + TNR = 1</b> (the negative row). The ROC curve plots one rate from each row: TPR on the y-axis and FPR on the x-axis. Together they describe the whole matrix.</p>
+    <div class="grid2b">
+      <div class="panel stack">
+        <h3 id="hTau"></h3>
+        <div class="tbl-wrap"><table id="hTable"></table></div>
+      </div>
+      <div class="panel stack">
+        <svg id="hRoc" viewBox="0 0 340 340" role="img" aria-label="ROC curve built step by step"></svg>
+        <div class="stack" id="hCounts" style="gap:6px"></div>
+      </div>
+    </div>
   </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equation 5.16 and the ROC curve</h3>
+    <div class="mathcard">
+      \[ \hat y_\tau(\mathbf x)=\mathbb I\big(p(y=1\mid\mathbf x)\ge 1-\tau\big) \tag{5.16} \]
+      <ol class="steps">
+        <li><div>The book measures \(\tau\) from the top: the cutoff on the probability is \(1-\tau\). <span class="why">\(\tau=0\): predict 1 only when \(p=1\). \(\tau=1\): predict 1 always. Raising \(\tau\) flags more examples.</span></div></li>
+        <li><div>The lab's Experiment 1 and 2 use a cutoff \(t\) directly on the score ("predict 1 if score \(\ge t\)"), so lowering \(t\) there is the same as raising the book's \(\tau\). <span class="why">Both trace the same curve from (0, 0) to (1, 1).</span></div></li>
+        <li><div>For each \(\tau\), compute \(\text{FPR}_\tau\) and \(\text{TPR}_\tau\) (Eqs. 5.18–5.19 in the next section) and plot the point. <span class="why">The curve is parameterized by \(\tau\), which is why the axes show no \(\tau\) at all.</span></div></li>
+        <li><div>Both rates are non-decreasing in \(\tau\), so the curve only moves up and right. <span class="why">Flagging more examples can't un-flag any.</span></div></li>
+      </ol>
+      <div class="mnote">Cost link: with costs \(\ell_{01}\) (FP) and \(\ell_{10}\) (FN) and prevalence \(\pi\), expected cost \(=\pi\,\ell_{10}(1-\text{TPR})+(1-\pi)\,\ell_{01}\,\text{FPR}\). Each cost setting is minimized at one point of the curve, and §5.1.2.2's threshold \(1/(1+c)\) finds it directly when the probabilities are calibrated.</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>ROC curves</h3><div class="quizbox" data-quiz="roc"></div></div>
 </section>
 
-<!-- ============ 4. QUIZ ============ -->
-<section id="quiz">
-  <div class="sec-head">
-    <div class="eyebrow">Check yourself</div>
-    <h2>Quiz</h2>
-    <p class="muted">13 questions. The numbers are random, so "Try a new set" gives you fresh practice.</p>
+<!-- ============ 5.1.3.1 CONFUSION ============ -->
+<section class="sec" id="confusion">
+  <div class="sec-head"><span class="secnum">§5.1.3.1</span><h2>Class confusion matrices: four counts, two ways to normalize</h2></div>
+  <div class="intro">
+    <p>For a fixed threshold, count how often each true class gets each predicted label. That's the 2×2 <b>confusion matrix</b> \(C\), with \(C_{ij}\) = number of items of true class \(i\) labeled \(j\) (Table 5.3). Normalize each <b>row</b> and you get \(p(\hat y\mid y)\): TPR, FPR, TNR, FNR (Table 5.4). Normalize each <b>column</b> and you get \(p(y\mid\hat y)\): precision, NPV, FDR, FOR (Table 5.5).</p>
   </div>
-  <div class="panel qcard" id="quizBox"></div>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">Four boxes for every guess.</p>
+        <p>A doctor's test says "sick" or "healthy." The person really is sick or healthy. So every guess lands in one of four boxes: right about sick, right about healthy, said sick but was healthy (a <b>false alarm</b>), said healthy but was sick (a <b>miss</b>).</p>
+        <p>Count how many people land in each box and you have a confusion matrix. It shows not just how many mistakes, but <b>which kind</b>.</p>
+      </div>
+      <div data-l="2">
+        <p>Rows are the truth, columns are the prediction. You can read it two ways:</p>
+        <ul>
+          <li><b>Across a row</b> ("of the people who really are sick, how many did we catch?"): that's the true positive rate, or sensitivity.</li>
+          <li><b>Down a column</b> ("of the people we said are sick, how many really are?"): that's precision.</li>
+        </ul>
+        <p>These sound alike but are different fractions. If a disease is rare, a test can catch 99% of sick people and still be wrong about most of the people it flags, because healthy people outnumber the sick so much.</p>
+      </div>
+      <div data-l="3">
+        <p>Counts: \(\text{FP}_\tau=\sum_n\mathbb I(\hat y_\tau(\mathbf x_n)=1,y_n=0)\) (Eq. 5.17), and the same for TP, TN, FN. Row sums: \(N\) true negatives, \(P\) true positives. Column sums: \(\hat N\), \(\hat P\).</p>
+        <p>Row-normalized (Table 5.4): \(\text{TPR}=\text{TP}/P\) (sensitivity, recall, hit rate; Eq. 5.18), \(\text{FPR}=\text{FP}/N\) (false alarm rate, type I error, fallout; Eq. 5.19), \(\text{FNR}=1-\text{TPR}\) (miss rate, type II), \(\text{TNR}=1-\text{FPR}\) (specificity).</p>
+        <p>Column-normalized (Table 5.5): \(\text{PPV}=\text{TP}/\hat P\) (precision), \(\text{NPV}=\text{TN}/\hat N\), \(\text{FDR}=1-\text{PPV}\), \(\text{FOR}=1-\text{NPV}\). Row rates ignore class balance; column rates depend on it. The "×negatives" buttons in Play show this.</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>Bayes' rule links the tables.</b> With prevalence \(\pi=P/(P+N)\): \(\text{PPV}=\dfrac{\text{TPR}\,\pi}{\text{TPR}\,\pi+\text{FPR}(1-\pi)}\). Table 5.4 is a property of the classifier; Table 5.5 is a property of the classifier <i>and</i> the population.</li>
+          <li><b>Hypothesis-testing names.</b> Treat "positive" as rejecting \(H_0\): FPR is the size \(\alpha\) (type I), FNR is \(\beta\) (type II), TPR is the power. FDR is what Benjamini–Hochberg controls.</li>
+          <li><b>Multiclass.</b> \(C\) is \(K\times K\). Per-class recall/precision come from rows/columns; micro-averaging pools counts (equals accuracy for single-label problems), macro-averaging averages per-class rates (treats rare classes equally).</li>
+          <li><b>Ties in the rule.</b> Eq. 5.16 uses \(\ge\), so a score exactly at the cutoff is predicted positive. With heavily tied scores (e.g., trees with few leaves) the empirical ROC has diagonal segments.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="block play" id="rates"><h3 class="blabel"><span class="tag">Play</span>Experiment 3 · TPR, FPR, TNR, FNR: four rates, two rows</h3>
+    <p class="hint">All four rates divide by a <b>row</b> of the confusion matrix, meaning they condition on the true label: p(ŷ | y). Pick a rate to see which cell is on top of the fraction and which row is on the bottom. Precision is included as a contrast because it divides by a <b>column</b> instead.</p>
+    <div class="panel stack">
+      <div class="chips" id="decChips" role="group" aria-label="Choose a rate"></div>
+      <div class="grid2b">
+        <div class="stack">
+          <div class="cm dec" id="decCm"></div>
+          <p class="note">Example: a screening test applied to 100 people, 20 of whom are truly positive.</p>
+        </div>
+        <div class="stack" id="decInfo"></div>
+      </div>
+    </div>
+    <div class="panel stack">
+      <h3>How to read the names</h3>
+      <p class="note" style="color:var(--ink)">The <b>last</b> word before "rate" is what the classifier <b>predicted</b>. The <b>first</b> word says whether that prediction was <b>right</b>. The denominator is everyone who truly belongs to the same class as that cell.</p>
+      <div class="rule">
+        <div><b class="pos">TPR</b>predicted Positive, correctly. So truly positive. ÷ all truly positive (P).</div>
+        <div><b class="pos">FNR</b>predicted Negative, wrongly. So truly positive. ÷ all truly positive (P).</div>
+        <div><b class="neg">FPR</b>predicted Positive, wrongly. So truly negative. ÷ all truly negative (N).</div>
+        <div><b class="neg">TNR</b>predicted Negative, correctly. So truly negative. ÷ all truly negative (N).</div>
+      </div>
+      <p class="note">That gives two pairs that always add to 1: <b>TPR + FNR = 1</b> (the positive row) and <b>FPR + TNR = 1</b> (the negative row). The ROC curve plots one rate from each row: TPR on the y-axis and FPR on the x-axis. Together they describe the whole matrix.</p>
+    </div>
+  </div>
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>Tables 5.3, 5.4 and 5.5 from one test set</h3>
+    <div class="panel stack">
+      <p class="hint">40 scored examples (fixed seed). Slide the book's \(\tau\): an example is predicted 1 when \(p(y=1\mid\mathbf x)\ge1-\tau\) (filled dots). Then multiply the negatives: every row-normalized rate in Table 5.4 stays put, while precision and the other column rates in Table 5.5 change.</p>
+      <div class="ctrl"><label for="ct-tau">book's τ</label><input type="range" id="ct-tau" min="0" max="1" step="0.01" value="0.5"><output id="ct-tau-o"></output></div>
+      <div class="btns"><span class="lab">negatives ×</span><div class="seg" id="ct-mult"><button data-m="1" class="on">1</button><button data-m="2">2</button><button data-m="5">5</button><button data-m="10">10</button></div></div>
+      <svg id="ct-strip" viewBox="0 0 640 124" role="img" aria-label="Forty examples placed by predicted probability, with the cutoff 1 minus tau"></svg>
+      <div class="two-even" style="grid-template-columns:repeat(auto-fit,minmax(330px,1fr))">
+        <div class="stack" style="gap:6px"><p class="cap">Table 5.3 · counts</p><div class="cm small" id="ct-t3"></div></div>
+        <div class="stack" style="gap:6px"><p class="cap">Table 5.4 · rows → p(ŷ | y)</p><div class="cm small" id="ct-t4"></div></div>
+        <div class="stack" style="gap:6px"><p class="cap">Table 5.5 · columns → p(y | ŷ)</p><div class="cm small" id="ct-t5"></div></div>
+      </div>
+      <div class="callout" id="ct-say"></div>
+    </div>
+  </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>Equations 5.17 – 5.19</h3>
+    <div class="mathcard">
+      \[ FP_\tau=\sum_{n=1}^{N}\mathbb I\big(\hat y_\tau(\mathbf x_n)=1,\ y_n=0\big) \tag{5.17} \]
+      <p>Same pattern for \(TP_\tau\) (\(\hat y=1,y=1\)), \(TN_\tau\) (\(0,0\)) and \(FN_\tau\) (\(\hat y=0,y=1\)). Arranged with truth on the rows:</p>
+      \[ \begin{array}{c|cc|c} & \hat y=0 & \hat y=1 & \text{row sum}\\\hline y=0 & TN & FP & N\\ y=1 & FN & TP & P\\\hline \text{col sum} & \hat N & \hat P & \end{array} \]
+      \[ TPR_\tau=p(\hat y=1\mid y=1,\tau)=\frac{TP_\tau}{TP_\tau+FN_\tau} \tag{5.18} \]
+      \[ FPR_\tau=p(\hat y=1\mid y=0,\tau)=\frac{FP_\tau}{FP_\tau+TN_\tau} \tag{5.19} \]
+      <ol class="steps">
+        <li><div>Row rates condition on the truth, so each one only uses one row: \(TPR+FNR=1\), \(FPR+TNR=1\).</div></li>
+        <li><div>Column rates condition on the prediction: \(PPV=TP/\hat P\), \(NPV=TN/\hat N\), \(FDR=1-PPV\), \(FOR=1-NPV\).</div></li>
+        <li><div>Multiplying the negatives by \(k\) multiplies \(TN\) and \(FP\) by \(k\). Row rates are ratios within a row, so they don't change; \(PPV=TP/(TP+k\,FP)\) falls. <span class="why">That's why ROC curves ignore class imbalance and precision doesn't.</span></div></li>
+      </ol>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>Confusion matrices</h3><div class="quizbox" data-quiz="confusion"></div></div>
 </section>
+
+<!-- ============ 5.1.3.2 AUC / EER ============ -->
+<section class="sec" id="summary">
+  <div class="sec-head"><span class="secnum">§5.1.3.2</span><h2>Summarizing an ROC curve as one number: AUC and EER</h2></div>
+  <div class="intro">
+    <p>A whole curve is hard to put in a table. The <b>area under the curve</b> (AUC) summarizes it as a number between 0 and 1: higher is better, 1 is perfect. The <b>equal error rate</b> (EER, or cross-over rate) is the error where FPR = FNR, found where the curve meets the line from (0, 1) to (1, 0): lower is better, 0 is perfect.</p>
+  </div>
+
+  <div class="block lv"><h3 class="blabel"><span class="tag">Explain it</span>At your level</h3>
+    <div class="lvcard" data-lv>
+      <div data-l="1">
+        <p class="big">The pair game.</p>
+        <p>Pick one sick person and one healthy person at random. Ask the test: "Who looks sicker?" If the test points at the sick one, it wins that round.</p>
+        <p>Play lots of rounds. The fraction the test wins is the AUC. A perfect test always wins (1). A test that just flips a coin wins half the time (0.5).</p>
+      </div>
+      <div data-l="2">
+        <p><b>AUC</b> is the area under the ROC curve. A perfect classifier's curve goes straight up to the top-left corner and then across, so its area is the full square, 1. Random guessing gives the diagonal: area 0.5.</p>
+        <p><b>EER</b> asks: at what setting are the two error rates equal? Draw the line from the top-left to the bottom-right corner; where the ROC curve crosses it, FPR equals FNR. That shared error rate is the EER. Lower is better.</p>
+        <p>One number is handy for comparing, but it hides detail. Two curves can have the same AUC while one is better at low false-alarm rates and the other is better elsewhere.</p>
+      </div>
+      <div data-l="3">
+        <p>AUC has a probabilistic meaning: \(\text{AUC}=P(s^+>s^-)\) for a random positive and a random negative (ties count ½). On a test set this is the fraction of correctly ordered (positive, negative) pairs, the normalized Mann–Whitney U statistic, and it equals the trapezoid area under the empirical ROC.</p>
+        <p>EER: solve \(\text{FPR}=\text{FNR}=1-\text{TPR}\). Points with \(\text{TPR}=1-\text{FPR}\) lie on the anti-diagonal, so the EER is the FPR where the curve crosses it (points A and B in Fig. 5.2a). Minimum 0 (top-left corner).</p>
+        <p>If A's curve is above B's everywhere, A wins on both summaries. If the curves cross, the summaries can disagree with what matters at your operating point.</p>
+      </div>
+      <div data-l="4">
+        <ul>
+          <li><b>Binormal closed form.</b> If \(s^-\sim\mathcal N(0,1)\), \(s^+\sim\mathcal N(\mu,\sigma^2)\), then \(s^+-s^-\sim\mathcal N(\mu,1+\sigma^2)\) and \(\text{AUC}=\Phi(\mu/\sqrt{1+\sigma^2})\). \(\sigma\ne1\) makes curves cross the diagonal near a corner and lets two systems with equal AUC cross each other.</li>
+          <li><b>Inference.</b> AUC's variance can be estimated with DeLong's method (U-statistic structure); compare correlated AUCs on the same test set with DeLong's paired test, or bootstrap.</li>
+          <li><b>Critiques.</b> Hand (2009): AUC equals an expected minimum cost where the cost-ratio distribution depends on the classifier itself, so it's not a coherent cost-based comparison (the H-measure fixes the distribution). <b>Partial AUC</b> (over FPR ≤ \(\alpha\)) focuses on the region you'd operate in.</li>
+          <li><b>EER in practice</b> is the standard headline number in biometrics and speaker verification, where both error types matter roughly equally. AUC below 0.5 means the ranking is inverted: flip the score.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>Figure 5.2(a), live: two systems, their AUCs and EERs</h3>
+    <div class="panel stack">
+      <p class="hint">Each system scores negatives as \(\mathcal N(0,1)\) and positives as \(\mathcal N(\mu,\sigma^2)\). The shaded area is the chosen system's AUC; the circles are the EER points where each curve meets the dotted anti-diagonal. Try "Same AUC, crossing" to see what one number can hide.</p>
+      <div class="two">
+        <svg id="ae-roc" viewBox="0 0 340 340" role="img" aria-label="ROC curves of two systems with AUC shading and EER points"></svg>
+        <div class="stack" style="gap:8px">
+          <div class="ctrl"><label for="ae-ma" class="pos">A: separation μ</label><input type="range" id="ae-ma" min="-2" max="4" step="0.05" value="2.2"><output id="ae-ma-o"></output></div>
+          <div class="ctrl"><label for="ae-sa" class="pos">A: spread σ</label><input type="range" id="ae-sa" min="0.3" max="3" step="0.05" value="1"><output id="ae-sa-o"></output></div>
+          <div class="ctrl"><label for="ae-mb" class="neg">B: separation μ</label><input type="range" id="ae-mb" min="-2" max="4" step="0.05" value="1.1"><output id="ae-mb-o"></output></div>
+          <div class="ctrl"><label for="ae-sb" class="neg">B: spread σ</label><input type="range" id="ae-sb" min="0.3" max="3" step="0.05" value="1"><output id="ae-sb-o"></output></div>
+          <div class="btns"><span class="lab">shade:</span><div class="seg" id="ae-shade"><button data-s="A">A</button><button data-s="B" class="on">B</button></div></div>
+          <div class="btns"><span class="lab">presets:</span>
+            <button class="b" data-ae="2.2,1,1.1,1">Like Fig. 5.2a</button>
+            <button class="b" data-ae="1.5,1,2.86,2.5">Same AUC, crossing</button>
+            <button class="b" data-ae="0,1,-1.2,1">Chance vs inverted</button>
+          </div>
+          <div class="stats auto">
+            <div class="stat p"><div class="k">AUC A</div><div class="v" id="ae-aa"></div></div>
+            <div class="stat n"><div class="k">AUC B</div><div class="v" id="ae-ab"></div></div>
+            <div class="stat p"><div class="k">EER A</div><div class="v" id="ae-ea"></div></div>
+            <div class="stat n"><div class="k">EER B</div><div class="v" id="ae-eb"></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="callout" id="ae-say"></div>
+    </div>
+  </div>
+
+  <div class="block play"><h3 class="blabel"><span class="tag">Play</span>AUC is a pair game: count the correctly ordered pairs</h3>
+    <div class="panel stack">
+      <p class="hint">10 positives and 10 negatives (fixed seed, one deliberate tie). <b>Left:</b> every (positive, negative) pair; green if the positive scores higher, red if lower, amber for a tie (counts ½). <b>Right:</b> the empirical ROC built from the same scores. The green fraction equals the area. Draw random pairs to estimate it the slow way.</p>
+      <div class="two-even">
+        <svg id="ar-grid" viewBox="0 0 340 340" role="img" aria-label="Grid of all positive-negative pairs colored by which scored higher"></svg>
+        <svg id="ar-roc" viewBox="0 0 340 340" role="img" aria-label="Empirical ROC curve with its area"></svg>
+      </div>
+      <div class="btns">
+        <button class="b pri" id="ar-one">Draw 1 random pair</button>
+        <button class="b" id="ar-100">Draw 100</button>
+        <button class="b" id="ar-reset">Reset draws</button>
+      </div>
+      <div class="stats auto">
+        <div class="stat g"><div class="k">pairs won / 100</div><div class="v" id="ar-exact"></div></div>
+        <div class="stat"><div class="k">area under ROC</div><div class="v" id="ar-area"></div></div>
+        <div class="stat"><div class="k">pairs drawn</div><div class="v" id="ar-n"></div></div>
+        <div class="stat a"><div class="k">running estimate</div><div class="v" id="ar-est"></div></div>
+      </div>
+      <p class="note" id="ar-last"></p>
+    </div>
+  </div>
+
+  <div class="block math"><h3 class="blabel"><span class="tag">Math, slowly</span>AUC and EER</h3>
+    <div class="mathcard">
+      <h4>AUC</h4>
+      \[ \text{AUC}=\int_0^1 \text{TPR}\;d\,\text{FPR}=P\big(s^+>s^-\big)+\tfrac12P\big(s^+=s^-\big) \]
+      <ol class="steps">
+        <li><div>Lower the threshold past one negative: the curve steps right by \(1/N\), at the current height \(\text{TPR}\). <span class="why">That strip's area is \(\frac1N\times\frac{\#\{\text{positives above it}\}}{P}\).</span></div></li>
+        <li><div>Summing over all negatives: \(\text{AUC}=\frac{1}{PN}\sum_{\text{neg}}\#\{\text{positives scored above it}\}\). <span class="why">That's the fraction of correctly ordered pairs.</span></div></li>
+        <li><div>Binormal: \(\text{AUC}=\Phi\!\big(\mu/\sqrt{1+\sigma^2}\big)\). <span class="why">\(s^+-s^-\) is Gaussian with mean \(\mu\) and variance \(1+\sigma^2\).</span></div></li>
+      </ol>
+      <h4>EER</h4>
+      \[ \text{EER}=\text{FPR}_{\tau^\dagger}\quad\text{where}\quad \text{FPR}_{\tau^\dagger}=\text{FNR}_{\tau^\dagger}=1-\text{TPR}_{\tau^\dagger} \]
+      <p>Points with \(\text{TPR}=1-\text{FPR}\) form the line from \((0,1)\) to \((1,0)\). The ROC curve starts below it at \((0,0)\) and ends above it at \((1,1)\), so it crosses exactly once (both rates are monotone in \(\tau\)). The lab finds the crossing by bisection.</p>
+      <div class="mnote">Ranges: AUC ∈ [0, 1], 0.5 for chance. EER ∈ [0, 1], 0.5 for chance on the diagonal, 0 at the top-left corner. For the equal-variance binormal of Experiment 1, \(\text{EER}=\Phi(-d/2)\).</div>
+    </div>
+  </div>
+
+  <div class="block quiz"><h3 class="blabel"><span class="tag">Check yourself</span>AUC and EER</h3><div class="quizbox" data-quiz="summary"></div></div>
+</section>
+
+<!-- ============ MIXED PRACTICE ============ -->
+<section class="sec" id="quiz">
+  <div class="sec-head"><span class="secnum">—</span><h2>Mixed practice: randomized ROC questions</h2></div>
+  <div class="intro"><p>13 questions on §5.1.3. The numbers are random, so "Try a new set" gives you fresh practice. (These are scored separately from the section quizzes in the top bar.)</p></div>
+  <div class="block"><div class="panel qcard" id="quizBox"></div></div>
+</section>
+
+<!-- ============ CHEAT SHEET ============ -->
+<section class="sec" id="cheat">
+  <div class="sec-head"><span class="secnum">—</span><h2>Cheat sheet</h2></div>
+  <div class="block">
+    <div class="panel tbl-wrap">
+      <table class="vs">
+        <thead><tr><th></th><th>In words</th><th>In symbols</th></tr></thead>
+        <tbody>
+          <tr><th>Risk (5.1)</th><td>Average the loss of an action over the posterior.</td><td>\(\rho(a\mid\mathbf x)=\sum_h\ell(h,a)\,p(h\mid\mathbf x)\)</td></tr>
+          <tr><th>Policy (5.2–5.3)</th><td>Take the least risky action; same as max expected utility with \(U=-\ell\).</td><td>\(\pi^*(\mathbf x)=\arg\min_a\rho(a\mid\mathbf x)\)</td></tr>
+          <tr><th>COVID example</th><td>Give the drug iff the expected QALY lost by waiting beats the drug's cost.</td><td>\(\text{QALY}\cdot p(\text{C}\mid\mathbf x)>8\)</td></tr>
+          <tr><th>Zero-one (5.5–5.7)</th><td>Every mistake costs 1; pick the most probable label (MAP).</td><td>\(\rho=1-p(\hat y\mid\mathbf x),\ \hat y=\arg\max_y p(y\mid\mathbf x)\)</td></tr>
+          <tr><th>Cost-sensitive (5.9)</th><td>Compare the two columns' risks.</td><td>\(\hat y=0\iff\ell_{00}p_0+\ell_{10}p_1\lt\ell_{01}p_0+\ell_{11}p_1\)</td></tr>
+          <tr><th>Threshold (5.10)</th><td>FN costs \(c\) × FP: say "positive" sooner.</td><td>\(p_1\ge\frac{\ell_{01}}{\ell_{01}+\ell_{10}}=\frac1{1+c}\)</td></tr>
+          <tr><th>Reject (5.12–5.15)</th><td>Answer only when the top class is probable enough (Chow's rule).</td><td>\(p^*>\lambda^*=1-\lambda_r/\lambda_e\)</td></tr>
+          <tr><th>Decision rule (5.16)</th><td>Book's τ: flag when the probability clears \(1-\tau\).</td><td>\(\hat y_\tau=\mathbb I(p(y{=}1\mid\mathbf x)\ge1-\tau)\)</td></tr>
+          <tr><th>Confusion matrix</th><td>Rows = truth, columns = prediction.</td><td>\(\begin{smallmatrix}TN&FP\\FN&TP\end{smallmatrix}\), row sums \(N,P\), col sums \(\hat N,\hat P\)</td></tr>
+          <tr><th>Row rates (Tab. 5.4)</th><td>Condition on the truth; ignore class balance.</td><td>\(TPR=\frac{TP}{P}\) (sens, recall), \(FPR=\frac{FP}{N}\) (type I), \(FNR=1-TPR\), \(TNR=1-FPR\)</td></tr>
+          <tr><th>Column rates (Tab. 5.5)</th><td>Condition on the prediction; depend on prevalence.</td><td>\(PPV=\frac{TP}{\hat P}\) (precision), \(NPV=\frac{TN}{\hat N}\), \(FDR=1-PPV\), \(FOR=1-NPV\)</td></tr>
+          <tr><th>ROC curve</th><td>TPR vs FPR as τ sweeps; (0,0) → (1,1); diagonal = chance.</td><td>\(\{(FPR_\tau,TPR_\tau)\}_\tau\)</td></tr>
+          <tr><th>AUC</th><td>Area under ROC = chance a random positive outscores a random negative.</td><td>\(P(s^+>s^-)\); 1 perfect, 0.5 chance</td></tr>
+          <tr><th>EER</th><td>Error where FPR = FNR; where ROC meets the (0,1)–(1,0) line.</td><td>lower is better; 0 = top-left corner</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <footer>Built as a study companion for Murphy, <i>Probabilistic Machine Learning: An Introduction</i> (MIT Press, CC-BY-NC-ND), §5.1–5.1.3.2. The COVID numbers follow Tables 5.1–5.2; every other data set is synthetic and generated in the page from fixed seeds (except the "New random test set" button and the randomized practice quiz, which are random on purpose). Figure 5.1 is adapted in spirit from Bishop (2006), Figure 1.26.</footer>
+</section>
+</main>
 </div>
 
 <script>
@@ -656,7 +1431,8 @@ function drawQ8(){ const s=document.getElementById('qsvg'); if(!s) return; const
   curve(x=>1-Math.pow(1-x,5),'l-pos'); curve(x=>1-Math.pow(1-x,1.7),'l-neg');
   el('text',{x:X(.12),y:Y(.86),class:'lbl-pos'},s,'A'); el('text',{x:X(.34),y:Y(.42),class:'lbl-neg'},s,'B'); }
 const quiz={qs:[],i:0,ans:[]};
-function newQuiz(){ quiz.qs=GENS.map(g=>{ const q=g(); q.choices=shuffle(q.choices.slice()); return q; }); quiz.i=0; quiz.ans=quiz.qs.map(()=>null); renderQuiz(); }
+const GEN_LV=['High school','High school','High school','Undergrad','High school','High school','Undergrad','High school','Undergrad','Undergrad','Undergrad','Undergrad','High school'];
+function newQuiz(){ quiz.qs=GENS.map((g,gi)=>{ const q=g(); q.l=GEN_LV[gi]; q.choices=shuffle(q.choices.slice()); return q; }); quiz.i=0; quiz.ans=quiz.qs.map(()=>null); renderQuiz(); }
 function renderQuiz(){
   const box=$('#quizBox'), n=quiz.qs.length;
   const prog=`<div class="qprog" aria-hidden="true">${quiz.qs.map((q,i)=>`<span class="${quiz.ans[i]==null?(i===quiz.i?'cur':''):(q.choices[quiz.ans[i]].ok?'ok':'no')}"></span>`).join('')}</div>`;
@@ -669,7 +1445,7 @@ function renderQuiz(){
     $('#qNew').onclick=newQuiz; return;
   }
   const q=quiz.qs[quiz.i], a=quiz.ans[quiz.i];
-  box.innerHTML=`${prog}<div class="eyebrow">Question ${quiz.i+1} of ${n}</div><div class="qtext">${q.html}</div>
+  box.innerHTML=`${prog}<div class="eyebrow">Question ${quiz.i+1} of ${n}</div><div class="qtext">${q.l?`<span class="ql">${q.l}</span> `:''}${q.html}</div>
     <div class="qchoices">${q.choices.map((c,j)=>`<button type="button" data-j="${j}" ${a!=null?'disabled':''} class="${a!=null?(c.ok?'right':(j===a?'wrong':'')):''}">${c.t}</button>`).join('')}</div>
     ${a!=null?`<div class="qfb"><strong class="${q.choices[a].ok?'ok':'no'}">${q.choices[a].ok?'Correct.':'Not quite.'}</strong> ${q.exp}</div>`:''}
     <div class="row">${quiz.i>0?'<button type="button" class="ghost" id="qPrev">◀ Previous</button>':''}${a!=null?`<button type="button" id="qNext">${quiz.i===n-1?'See results':'Next question ▶'}</button>`:''}<button type="button" class="ghost" id="qNew2">New set</button></div>`;
@@ -682,3 +1458,553 @@ function renderQuiz(){
 newQuiz();
 })();
 </script>
+<script>
+(function () {
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs, parent, text) { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; if (parent) parent.appendChild(e); return e; }
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const f2 = v => (Math.abs(v) < 5e-13 ? 0 : v).toFixed(2), f3 = v => (Math.abs(v) < 5e-13 ? 0 : v).toFixed(3);
+const pct = v => (100 * v).toFixed(1) + '%';
+const num = v => String(+(+v).toFixed(2));
+const sigmoid = z => 1 / (1 + Math.exp(-z));
+const logit = p => Math.log(p / (1 - p));
+function erf(x) { const s = Math.sign(x); x = Math.abs(x); const t = 1 / (1 + 0.3275911 * x);
+  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x); return s * y; }
+const Phi = z => z === Infinity ? 1 : z === -Infinity ? 0 : 0.5 * (1 + erf(z / Math.SQRT2));
+const npdf = (x, m, s) => Math.exp(-0.5 * ((x - m) / s) ** 2) / (s * Math.sqrt(2 * Math.PI));
+function PhiInv(p) {
+  if (p <= 0) return -Infinity; if (p >= 1) return Infinity;
+  const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+  const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+  const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+  const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+  const pl = 0.02425; let q, r;
+  if (p < pl) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  if (p > 1 - pl) { q = Math.sqrt(-2 * Math.log(1 - p)); return -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1); }
+  q = p - 0.5; r = q * q; return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+function rng(s) { return () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+function gauss(r) { let u = 0; while (!u) u = r(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * r()); }
+const svgPt = (svg, evt) => { const p = svg.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+function drag(svg, fn) {
+  let on = false;
+  svg.addEventListener('pointerdown', e => { on = true; try { svg.setPointerCapture(e.pointerId); } catch (_) {} fn(svgPt(svg, e)); });
+  svg.addEventListener('pointermove', e => { if (on) fn(svgPt(svg, e)); });
+  const stop = () => { on = false; }; svg.addEventListener('pointerup', stop); svg.addEventListener('pointercancel', stop);
+}
+function slider(id, fmt, on) {
+  const i = $('#' + id), o = $('#' + id + '-o');
+  const show = () => { if (o) o.textContent = fmt(+i.value); };
+  i.addEventListener('input', () => { show(); on(); }); show();
+  return { get: () => +i.value, set: v => { i.value = v; show(); } };
+}
+const pathOf = pts => pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ',' + p[1].toFixed(1)).join('');
+const sty = s => ({ style: s });
+function niceStep(span) { const raw = span / 5, m = Math.pow(10, Math.floor(Math.log10(raw))), r = raw / m; return (r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10) * m; }
+function rocFrame(s, opts = {}) {
+  const L = 48, R = 12, T = 12, B = 44, W = 340, H = 340;
+  const X = f => L + f * (W - L - R), Y = v => H - B - v * (H - T - B);
+  for (let i = 0; i <= 5; i++) { const v = i / 5;
+    el('line', { x1: X(v), x2: X(v), y1: Y(0), y2: Y(1), class: 'gridl' }, s);
+    el('line', { x1: X(0), x2: X(1), y1: Y(v), y2: Y(v), class: 'gridl' }, s);
+    el('text', { x: X(v), y: Y(0) + 16, class: 'tick mid' }, s, v.toFixed(1));
+    el('text', { x: X(0) - 7, y: Y(v) + 4, class: 'tick end' }, s, v.toFixed(1)); }
+  el('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(0), class: 'ax' }, s);
+  el('line', { x1: X(0), y1: Y(0), x2: X(0), y2: Y(1), class: 'ax' }, s);
+  el('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(1), class: 'chance' }, s);
+  el('text', { x: (X(0) + X(1)) / 2, y: H - 6, class: 'lbl-neg mid' }, s, opts.xl || 'False positive rate (FPR)');
+  el('text', { x: 14, y: (Y(0) + Y(1)) / 2, class: 'lbl-pos mid', transform: `rotate(-90 14 ${(Y(0) + Y(1)) / 2})` }, s, opts.yl || 'True positive rate (TPR)');
+  return { X, Y };
+}
+function frame(s, o) {
+  // generic axes: o = {W,H,L,R,T,B,x0,x1,y0,y1,xt:[...],yt:[...],xl,yl,xf,yf}
+  const X = v => o.L + (v - o.x0) / (o.x1 - o.x0) * (o.W - o.L - o.R);
+  const Y = v => o.H - o.B - (v - o.y0) / (o.y1 - o.y0) * (o.H - o.T - o.B);
+  (o.yt || []).forEach(v => { el('line', { x1: X(o.x0), x2: X(o.x1), y1: Y(v), y2: Y(v), class: 'gridl' }, s); el('text', { x: X(o.x0) - 6, y: Y(v) + 4, class: 'tick end' }, s, (o.yf || num)(v)); });
+  (o.xt || []).forEach(v => { el('line', { x1: X(v), x2: X(v), y1: Y(o.y0), y2: Y(o.y0) + 4, class: 'ax' }, s); el('text', { x: X(v), y: Y(o.y0) + (o.xdy || 16), class: 'tick mid' }, s, (o.xf || num)(v)); });
+  el('line', { x1: X(o.x0), x2: X(o.x1), y1: Y(o.y0), y2: Y(o.y0), class: 'ax' }, s);
+  el('line', { x1: X(o.x0), x2: X(o.x0), y1: Y(o.y0), y2: Y(o.y1), class: 'ax' }, s);
+  if (o.xl) el('text', { x: (X(o.x0) + X(o.x1)) / 2, y: o.H - 6, class: 'lbl mid' }, s, o.xl);
+  if (o.yl) el('text', { x: 12, y: (Y(o.y0) + Y(o.y1)) / 2, class: 'lbl mid', transform: `rotate(-90 12 ${(Y(o.y0) + Y(o.y1)) / 2})` }, s, o.yl);
+  return { X, Y };
+}
+function spread(items, gap) { // items: {y}, nudge apart vertically
+  items.sort((a, b) => a.y - b.y);
+  for (let i = 1; i < items.length; i++) if (items[i].y - items[i - 1].y < gap) items[i].y = items[i - 1].y + gap;
+  return items;
+}
+
+/* ---------- levels ---------- */
+const LEVELS = { 1: 'Kid', 2: 'High school', 3: 'Undergrad', 4: 'Grad / MLE' };
+let level = 3;
+try { const s = localStorage.getItem('roc-lab-level'); if (s && LEVELS[s]) level = +s; } catch (e) {}
+$$('[data-lv]').forEach(card => {
+  const kids = [...card.children];
+  const tabs = document.createElement('div'); tabs.className = 'lvtabs'; tabs.setAttribute('role', 'tablist');
+  tabs.innerHTML = Object.entries(LEVELS).map(([k, v]) => `<button type="button" role="tab" data-tab="${k}">${v}</button>`).join('');
+  const body = document.createElement('div'); body.className = 'lvbody';
+  kids.forEach(k => body.appendChild(k));
+  card.appendChild(tabs); card.appendChild(body);
+  tabs.addEventListener('click', e => { const b = e.target.closest('[data-tab]'); if (b) showCard(card, +b.dataset.tab); });
+});
+function showCard(card, l) {
+  $$('.lvbody > [data-l]', card).forEach(d => { d.hidden = +d.dataset.l !== l; });
+  $$('[data-tab]', card).forEach(b => { b.classList.toggle('on', +b.dataset.tab === l); b.setAttribute('aria-selected', +b.dataset.tab === l); });
+}
+function setLevel(l) {
+  level = l; try { localStorage.setItem('roc-lab-level', l); } catch (e) {}
+  $$('[data-lv]').forEach(c => showCard(c, l));
+  $$('[data-setl]').forEach(b => b.classList.toggle('on', +b.dataset.setl === l));
+}
+document.addEventListener('click', e => { const b = e.target.closest('[data-setl]'); if (b) setLevel(+b.dataset.setl); });
+setLevel(level);
+
+/* =====================================================================
+   §5.1.1 COVID policy
+   ===================================================================== */
+(function () {
+  const S = {};
+  const fm = { prev: v => v.toFixed(2), sens: v => v.toFixed(3), spec: v => v.toFixed(3), cost: v => v.toFixed(1), qy: v => v.toFixed(0), qo: v => v.toFixed(0) };
+  Object.keys(fm).forEach(k => { S[k] = slider('cv-' + k, fm[k], draw); });
+  const BOOK = { prev: 0.1, sens: 0.875, spec: 0.975, cost: 8, qy: 60, qo: 10 };
+  const PRE = { book: BOOK, cheap: Object.assign({}, BOOK, { cost: 5 }), sens: Object.assign({}, BOOK, { sens: 0.975 }) };
+  $$('[data-cv]').forEach(b => b.addEventListener('click', () => { const p = PRE[b.dataset.cv]; Object.keys(p).forEach(k => S[k].set(p[k])); draw(); }));
+  function draw() {
+    const pi = S.prev.get(), se = S.sens.get(), sp = S.spec.get(), c = S.cost.get(), qy = S.qy.get(), qo = S.qo.get();
+    const pPos = se * pi / (se * pi + (1 - sp) * (1 - pi)), pNeg = (1 - se) * pi / ((1 - se) * pi + sp * (1 - pi));
+    $('#cv-loss').innerHTML = `<thead><tr><th>State h</th><th>Nothing</th><th>Drugs</th></tr></thead><tbody>
+      <tr><td>No COVID-19, young</td><td>0</td><td>${num(c)}</td></tr>
+      <tr><td>COVID-19, young</td><td>${num(qy)}</td><td>${num(c)}</td></tr>
+      <tr><td>No COVID-19, old</td><td>0</td><td>${num(c)}</td></tr>
+      <tr><td>COVID-19, old</td><td>${num(qo)}</td><td>${num(c)}</td></tr></tbody>`;
+    const obs = [[0, 0, pNeg, qy], [0, 1, pNeg, qo], [1, 0, pPos, qy], [1, 1, pPos, qo]].map(([t, a, p, q]) => ({ t, a, p, q, noop: q * p, drug: c, act: q * p > c ? 1 : 0 }));
+    $('#cv-pol').innerHTML = `<thead><tr><th>test</th><th>age</th><th>pr(covid)</th><th>cost-noop</th><th>cost-drugs</th><th>action</th></tr></thead><tbody>` +
+      obs.map(o => `<tr><td>${o.t} <span class="muted">(${o.t ? '+' : '−'})</span></td><td>${o.a} <span class="muted">(${o.a ? 'old' : 'young'})</span></td><td>${f2(o.p)}</td>
+        <td class="${o.act ? 'lose' : 'win'}">${f2(o.noop)}</td><td class="${o.act ? 'win' : 'lose'}">${f2(o.drug)}</td><td class="act">${o.act} <span class="muted">(${o.act ? 'drugs' : 'nothing'})</span></td></tr>`).join('') + '</tbody>';
+    // plot
+    const s = $('#cv-plot'); s.innerHTML = '';
+    const ymax = Math.max(qy, qo, c, 1) * 1.06, st = niceStep(ymax), yt = []; for (let v = 0; v <= ymax + 1e-9; v += st) yt.push(v);
+    const { X, Y } = frame(s, { W: 640, H: 290, L: 46, R: 128, T: 22, B: 40, x0: 0, x1: 1, y0: 0, y1: ymax, xt: [0, .2, .4, .6, .8, 1], yt, xl: 'p(COVID | x)', yl: 'risk ρ(a | x)' });
+    el('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(qy), style: 'stroke:var(--pos);stroke-width:2.5' }, s);
+    el('line', { x1: X(0), y1: Y(0), x2: X(1), y2: Y(qo), style: 'stroke:var(--neg);stroke-width:2.5' }, s);
+    el('line', { x1: X(0), y1: Y(c), x2: X(1), y2: Y(c), style: 'stroke:var(--good);stroke-width:2.5' }, s);
+    spread([{ y: Y(qy) + 4, t: 'nothing · young', c: 'var(--pos)' }, { y: Y(qo) + 4, t: 'nothing · old', c: 'var(--neg)' }, { y: Y(c) + 4, t: 'drugs (any age)', c: 'var(--good)' }], 14)
+      .forEach(it => el('text', { x: X(1) + 8, y: it.y, class: 'lbl', style: `fill:${it.c};font-weight:600` }, s, it.t));
+    [[pNeg, 'test −'], [pPos, 'test +']].forEach(([p, lab], i) => {
+      el('line', { x1: X(p), x2: X(p), y1: Y(0), y2: Y(ymax), style: 'stroke:var(--muted);stroke-dasharray:3 4' }, s);
+      el('text', { x: X(p) + (i ? -5 : 5), y: Y(ymax) - 6, class: 'tick' + (i ? ' end' : '') }, s, `${lab}: p = ${f2(p)}`);
+    });
+    [[qy, 'var(--pos)'], [qo, 'var(--neg)']].forEach(([q, col]) => { if (q > c && c / q < 1) { const px = c / q; el('circle', { cx: X(px), cy: Y(c), r: 4, style: `fill:var(--surface);stroke:${col};stroke-width:2` }, s); el('text', { x: X(px) + 6, y: Y(c) + 15, class: 'tick', style: `fill:${col}` }, s, `p = ${f2(px)}`); } });
+    obs.forEach(o => { const col = o.a ? 'var(--neg)' : 'var(--pos)';
+      el('circle', { cx: X(o.p), cy: Y(o.noop), r: 5.5, style: `fill:${o.act ? 'var(--surface)' : col};stroke:${col};stroke-width:2` }, s);
+      if (o.act) el('circle', { cx: X(o.p), cy: Y(c), r: 6.5, style: 'fill:var(--good);stroke:var(--surface);stroke-width:2' }, s); });
+    const treat = obs.filter(o => o.act).map(o => `${o.a ? 'old' : 'young'} &amp; test ${o.t ? '+' : '−'}`);
+    const thr = (q, who) => q > 0 ? `${who} when p &gt; ${num(c)}/${num(q)} = ${f2(c / q)}` : `${who}: never (no benefit)`;
+    $('#cv-say').innerHTML = `<b>Policy:</b> give the drug to ${treat.length ? treat.join(', ') : '<b>nobody</b>'}${treat.length === 4 ? ' (everyone)' : ''}. Treat ${thr(qy, 'young')}; treat ${thr(qo, 'old')}. A test result changes the decision only if  p(C | −) and p(C | +) = ${f2(pNeg)} and ${f2(pPos)} fall on opposite sides of a threshold. Each dot is one observation's risk of doing nothing (orange young, blue old): filled when doing nothing wins, hollow with a green dot when the drug wins.`;
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.2.1 Zero-one loss
+   ===================================================================== */
+(function () {
+  const MU = [2, 5, 8], SD = [1.1, 1.0, 1.4], NAMES = ['A', 'B', 'C'], COL = ['var(--neg)', 'var(--pos)', 'var(--k3)'];
+  let x = 3.6;
+  const pri = slider('zo-pri', v => v.toFixed(2), draw);
+  const priors = () => { const w = pri.get(); return [(1 - w) / 2, w, (1 - w) / 2]; };
+  const post = (x, pr) => { const j = pr.map((p, c) => p * npdf(x, MU[c], SD[c])); const z = j[0] + j[1] + j[2]; return j.map(v => v / z); };
+  const argmax = a => a.indexOf(Math.max(...a));
+  const W = 560, H = 300, L = 40, R = 14, T = 14, B = 64, X = v => L + v / 10 * (W - L - R), IX = px => (px - L) / (W - L - R) * 10, Y = v => H - B - v * (H - T - B);
+  drag($('#zo-plot'), p => { x = clamp(IX(p.x), 0, 10); draw(); });
+  function draw() {
+    const pr = priors(), s = $('#zo-plot'); s.innerHTML = '';
+    for (let i = 0; i <= 4; i++) { const v = i / 4; el('line', { x1: X(0), x2: X(10), y1: Y(v), y2: Y(v), class: 'gridl' }, s); el('text', { x: X(0) - 6, y: Y(v) + 4, class: 'tick end' }, s, v.toFixed(2)); }
+    el('line', { x1: X(0), x2: X(0), y1: Y(0), y2: Y(1), class: 'ax' }, s);
+    for (let px = L; px < W - R; px += 2) { const c = argmax(post(IX(px + 1), pr)); el('rect', { x: px, y: Y(0) + 6, width: 2.2, height: 12, style: `fill:${COL[c]};opacity:.75` }, s); }
+    for (let v = 0; v <= 10; v += 2) { el('text', { x: X(v), y: Y(0) + 30, class: 'tick mid' }, s, v); }
+    el('text', { x: (X(0) + X(10)) / 2, y: H - 8, class: 'lbl mid' }, s, 'input x');
+    for (let c = 0; c < 3; c++) {
+      const pts = []; for (let i = 0; i <= 200; i++) { const xv = i / 20; pts.push([X(xv), Y(post(xv, pr)[c])]); }
+      el('path', { d: pathOf(pts), style: `fill:none;stroke:${COL[c]};stroke-width:2.5` }, s);
+      const pk = MU[c]; el('text', { x: X(pk), y: Y(post(pk, pr)[c]) - 8, class: 'lbl mid', style: `fill:${COL[c]};font-weight:600` }, s, `p(${NAMES[c]} | x)`);
+    }
+    const p = post(x, pr), m = argmax(p);
+    el('line', { x1: X(x), x2: X(x), y1: Y(1) - 4, y2: Y(0) + 18, class: 'probe' }, s);
+    p.forEach((v, c) => el('circle', { cx: X(x), cy: Y(v), r: c === m ? 6 : 4, style: `fill:${COL[c]};stroke:var(--surface);stroke-width:2` }, s));
+    el('line', { x1: X(x), x2: X(x), y1: 0, y2: H, class: 'probe-hit' }, s);
+    $('#zo-xcap').innerHTML = `x = ${f2(x)} · MAP label: <b style="color:${COL[m]}">${NAMES[m]}</b>`;
+    const row = (lab, v, col, best, txt) => `<div class="r ${best ? 'best' : ''}"><span>${lab}</span><div class="bar"><i style="width:${(100 * v).toFixed(1)}%;background:${col}"></i></div><span class="v">${txt}</span></div>`;
+    $('#zo-bars').innerHTML = `<p class="cap">posterior p(ŷ | x)</p>` + p.map((v, c) => row(`p(${NAMES[c]})`, v, COL[c], c === m, f3(v))).join('') +
+      `<p class="cap" style="margin-top:6px">zero-one risk = 1 − p(ŷ | x)</p>` + p.map((v, c) => row(`risk ${NAMES[c]}`, 1 - v, COL[c], c === m, f3(1 - v) + (c === m ? ' ✓' : ''))).join('');
+    // exact errors by integration
+    let accMap = 0, accLik = 0; const dx = 0.005;
+    for (let xv = -6; xv <= 16; xv += dx) { const j = pr.map((q, c) => q * npdf(xv, MU[c], SD[c])); accMap += Math.max(...j) * dx; const lk = [0, 1, 2].map(c => npdf(xv, MU[c], SD[c])); accLik += j[argmax(lk)] * dx; }
+    $('#zo-e1').textContent = pct(1 - accMap); $('#zo-e2').textContent = pct(1 - accLik); $('#zo-e3').textContent = pct(1 - pr[1]);
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.2.2 Cost-sensitive
+   ===================================================================== */
+(function () {
+  const S = {}; ['l00', 'l01', 'l10', 'l11'].forEach(k => { S[k] = slider('cs-' + k, v => v.toFixed(1), draw); });
+  $$('[data-cs]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.cs.split(',').map(Number); ['l00', 'l01', 'l10', 'l11'].forEach((k, i) => S[k].set(v[i])); draw(); }));
+  const D = (() => { const r = rng(51023), n = 2000, p = new Float64Array(n), y = new Uint8Array(n); for (let i = 0; i < n; i++) { p[i] = sigmoid(1.7 * gauss(r) - 0.9); y[i] = r() < p[i] ? 1 : 0; } return { p, y, n }; })();
+  const avgLoss = (t, Lm) => { let s = 0; for (let i = 0; i < D.n; i++) s += Lm[D.y[i]][D.p[i] >= t ? 1 : 0]; return s / D.n; };
+  function draw() {
+    const l00 = S.l00.get(), l01 = S.l01.get(), l10 = S.l10.get(), l11 = S.l11.get(), Lm = [[l00, l01], [l10, l11]];
+    const a = l01 - l00, b = l10 - l11;
+    let t = null, kind;
+    if (a > 0 && b > 0) { t = a / (a + b); kind = 'normal'; }
+    else if (a <= 0 && b >= 0) { t = 0; kind = 'always1'; }
+    else if (a >= 0 && b <= 0) { t = 1; kind = 'always0'; }
+    else kind = 'inverted';
+    // left: risk lines
+    const s = $('#cs-risk'); s.innerHTML = '';
+    const ym = Math.max(l00, l01, l10, l11, 1) * 1.08, st = niceStep(ym), yt = []; for (let v = 0; v <= ym + 1e-9; v += st) yt.push(v);
+    const F = frame(s, { W: 340, H: 300, L: 44, R: 12, T: 24, B: 44, x0: 0, x1: 1, y0: 0, y1: ym, xt: [0, .25, .5, .75, 1], yt, xl: 'p₁ = p(y* = 1 | x)', yl: 'risk' });
+    const pts = []; for (let i = 0; i <= 100; i++) { const p1 = i / 100; pts.push([F.X(p1), F.Y(Math.min(l00 * (1 - p1) + l10 * p1, l01 * (1 - p1) + l11 * p1))]); }
+    el('path', { d: pathOf(pts), style: 'fill:none;stroke:var(--ink);stroke-width:6;opacity:.28;stroke-linejoin:round' }, s);
+    el('line', { x1: F.X(0), y1: F.Y(l00), x2: F.X(1), y2: F.Y(l10), style: 'stroke:var(--neg);stroke-width:2.5' }, s);
+    el('line', { x1: F.X(0), y1: F.Y(l01), x2: F.X(1), y2: F.Y(l11), style: 'stroke:var(--pos);stroke-width:2.5' }, s);
+    el('text', { x: F.X(0.62) + 4, y: F.Y(l00 * 0.38 + l10 * 0.62) + (l10 >= l00 ? 18 : -8), class: 'lbl-neg', style: 'font-family:var(--body);font-size:14px;font-style:italic' }, s, 'ρ(ŷ=0 | x)');
+    el('text', { x: F.X(0.02), y: F.Y(l01) + (l01 >= l00 ? -8 : 16), class: 'lbl-pos', style: 'font-family:var(--body);font-size:14px;font-style:italic' }, s, 'ρ(ŷ=1 | x)');
+    if (kind === 'normal') {
+      el('line', { x1: F.X(t), x2: F.X(t), y1: F.Y(0), y2: F.Y(ym), class: 'bayes-l' }, s);
+      el('text', { x: F.X(t) + (t > 0.7 ? -5 : 5), y: F.Y(ym) - 8, class: 'bayes-t' + (t > 0.7 ? ' end' : '') }, s, `threshold ${f3(t)}`);
+      if (t > 0.12) el('text', { x: F.X(t / 2), y: F.Y(ym) + 12, class: 'tick mid' }, s, '← predict 0');
+      if (t < 0.88) el('text', { x: F.X((1 + t) / 2), y: F.Y(ym) + 12, class: 'tick mid' }, s, 'predict 1 →');
+    }
+    // right: empirical
+    const e = $('#cs-emp'); e.innerHTML = '';
+    const ts = [], ls = []; for (let i = 0; i <= 200; i++) { const tt = i / 200; ts.push(tt); ls.push(avgLoss(tt, Lm)); }
+    const em = Math.max(...ls, 0.1) * 1.1, st2 = niceStep(em), yt2 = []; for (let v = 0; v <= em + 1e-9; v += st2) yt2.push(v);
+    const G = frame(e, { W: 340, H: 300, L: 44, R: 12, T: 24, B: 44, x0: 0, x1: 1, y0: 0, y1: em, xt: [0, .25, .5, .75, 1], yt: yt2, xl: 'threshold t (predict 1 iff p₁ ≥ t)', yl: 'average loss' });
+    el('path', { d: pathOf(ts.map((tt, i) => [G.X(tt), G.Y(ls[i])])), style: 'fill:none;stroke:var(--ink);stroke-width:2.2' }, e);
+    let bi = 0; ls.forEach((v, i) => { if (v < ls[bi] - 1e-12) bi = i; });
+    el('line', { x1: G.X(0.5), x2: G.X(0.5), y1: G.Y(0), y2: G.Y(em), style: 'stroke:var(--muted);stroke-dasharray:3 4' }, e);
+    if (t !== null) { el('line', { x1: G.X(t), x2: G.X(t), y1: G.Y(0), y2: G.Y(em), class: 'bayes-l' }, e); el('circle', { cx: G.X(t), cy: G.Y(avgLoss(t, Lm)), r: 6, class: 'bayes' }, e); }
+    el('circle', { cx: G.X(ts[bi]), cy: G.Y(ls[bi]), r: 4, style: 'fill:var(--ink)' }, e);
+    el('text', { x: G.X(ts[bi]), y: G.Y(ls[bi]) + 18, class: 'tick mid' }, e, 'best on data');
+    $('#cs-t').textContent = kind === 'normal' ? f3(t) : kind === 'always1' ? '0 (always 1)' : kind === 'always0' ? '1 (always 0)' : 'inverted';
+    $('#cs-tb').textContent = f3(ts[bi]);
+    $('#cs-lf').textContent = t !== null ? f3(avgLoss(t, Lm)) : '—';
+    $('#cs-lh').textContent = f3(avgLoss(0.5, Lm));
+    let say;
+    if (kind === 'normal') {
+      const zeroDiag = l00 === 0 && l11 === 0;
+      say = zeroDiag ? `Zero cost for correct answers, so Eq. 5.10 applies: c = ℓ₁₀/ℓ₀₁ = ${num(l10)}/${num(l01)} = ${f2(l10 / l01)}, threshold 1/(1 + c) = ${f3(t)}.`
+        : `Nonzero diagonal: only the regrets matter. ℓ₀₁ − ℓ₀₀ = ${num(a)}, ℓ₁₀ − ℓ₁₁ = ${num(b)}, threshold ${num(a)}/(${num(a)} + ${num(b)}) = ${f3(t)}.`;
+      say += ` On the simulated cases, the best threshold found by brute force is ${f3(ts[bi])}, and it beats 0.5 by ${f3(avgLoss(0.5, Lm) - ls[bi])} per case.`;
+      if (Math.abs(t - 0.5) < 1e-9) say += ' Equal regrets: this is zero-one loss and the threshold is ½.';
+    } else if (kind === 'always1') say = 'A false positive costs no more than a true negative, so predicting 1 is never worse: the rule says "always positive."';
+    else if (kind === 'always0') say = 'A false negative costs no more than a true positive, so predicting 0 is never worse: the rule says "always negative."';
+    else say = 'Both correct answers cost more than the mistakes. The lines cross the "wrong way," and the rule flips to predicting 1 for small p₁. Loss matrices like this make no sense in practice.';
+    $('#cs-say').innerHTML = say;
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.2.3 Reject option
+   ===================================================================== */
+(function () {
+  const lr = slider('rj-lr', v => v.toFixed(1), draw), le = slider('rj-le', v => v.toFixed(1), draw), kk = slider('rj-k', v => v.toFixed(2), draw);
+  let x = 0.4;
+  const D = (() => { const r = rng(7331), n = 4000, xs = new Float64Array(n), us = new Float64Array(n); for (let i = 0; i < n; i++) { xs[i] = -4 + 8 * r(); us[i] = r(); } return { xs, us, n }; })();
+  const W = 640, H = 280, L = 40, R = 14, T = 16, B = 40, X = v => L + (v + 4) / 8 * (W - L - R), IX = px => (px - L) / (W - L - R) * 8 - 4, Y = v => H - B - v * (H - T - B);
+  drag($('#rj-plot'), p => { x = clamp(IX(p.x), -4, 4); draw(); });
+  function evalRule(lam, k, LR, LE) {
+    let ans = 0, err = 0, err0 = 0, loss = 0;
+    for (let i = 0; i < D.n; i++) { const p1 = sigmoid(-k * D.xs[i]), y = D.us[i] < p1 ? 1 : 2, yh = p1 >= 0.5 ? 1 : 2, ps = Math.max(p1, 1 - p1), wrong = yh !== y;
+      if (wrong) err0++;
+      if (ps > lam) { ans++; if (wrong) { err++; loss += LE; } } else loss += LR; }
+    return { cov: ans / D.n, errA: ans ? err / ans : NaN, err0: err0 / D.n, loss: loss / D.n };
+  }
+  function draw() {
+    const LR = lr.get(), LE = le.get(), k = kk.get(), lam = 1 - LR / LE;
+    const s = $('#rj-plot'); s.innerHTML = '';
+    for (let i = 0; i <= 4; i++) { const v = i / 4; el('line', { x1: X(-4), x2: X(4), y1: Y(v), y2: Y(v), class: 'gridl' }, s); el('text', { x: X(-4) - 6, y: Y(v) + 4, class: 'tick end' }, s, v.toFixed(2)); }
+    el('line', { x1: X(-4), x2: X(4), y1: Y(0), y2: Y(0), class: 'ax' }, s);
+    for (let v = -4; v <= 4; v += 2) el('text', { x: X(v), y: Y(0) + 16, class: 'tick mid' }, s, v);
+    el('text', { x: (X(-4) + X(4)) / 2, y: H - 6, class: 'lbl mid' }, s, 'input x');
+    if (lam > 0.5) { const x0 = Math.min(4, logit(Math.min(lam, 1 - 1e-9)) / k);
+      el('rect', { x: X(-x0), y: Y(1), width: X(x0) - X(-x0), height: Y(0) - Y(1), style: 'fill:var(--rej);opacity:.15' }, s);
+      el('text', { x: X(0), y: Y(0) - 8, class: 'lbl mid', style: 'fill:var(--rej);font-weight:600' }, s, 'Reject region'); }
+    const c1 = [], c2 = []; for (let i = 0; i <= 200; i++) { const xv = -4 + i / 25, p1 = sigmoid(-k * xv); c1.push([X(xv), Y(p1)]); c2.push([X(xv), Y(1 - p1)]); }
+    el('path', { d: pathOf(c1), style: 'fill:none;stroke:var(--neg);stroke-width:2.5' }, s);
+    el('path', { d: pathOf(c2), style: 'fill:none;stroke:var(--pos);stroke-width:2.5' }, s);
+    el('text', { x: X(-3.9), y: Y(sigmoid(3.9 * k)) - 8, class: 'lbl-neg' }, s, 'P(y = 1 | x)');
+    el('text', { x: X(3.9), y: Y(sigmoid(3.9 * k)) - 8, class: 'lbl-pos end' }, s, 'P(y = 2 | x)');
+    if (lam >= 0 && lam <= 1) { el('line', { x1: X(-4), x2: X(4), y1: Y(lam), y2: Y(lam), style: 'stroke:var(--rej);stroke-width:1.8;stroke-dasharray:6 4' }, s);
+      el('text', { x: X(-4) + 6, y: Y(lam) + (lam > 0.9 ? 14 : -6), class: 'tick', style: 'fill:var(--rej)' }, s, `threshold λ* = ${f2(lam)}`); }
+    const p1 = sigmoid(-k * x), p2 = 1 - p1;
+    el('line', { x1: X(x), x2: X(x), y1: Y(1), y2: Y(0), class: 'probe' }, s);
+    el('circle', { cx: X(x), cy: Y(p1), r: 5, style: 'fill:var(--neg);stroke:var(--surface);stroke-width:2' }, s);
+    el('circle', { cx: X(x), cy: Y(p2), r: 5, style: 'fill:var(--pos);stroke:var(--surface);stroke-width:2' }, s);
+    el('line', { x1: X(x), x2: X(x), y1: 0, y2: H, class: 'probe-hit' }, s);
+    const risks = [LE * (1 - p1), LE * (1 - p2), LR], names = ['answer 1', 'answer 2', 'reject'], cols = ['var(--neg)', 'var(--pos)', 'var(--rej)'];
+    const ps = Math.max(p1, p2), best = ps > lam ? (p1 >= p2 ? 0 : 1) : 2, mx = Math.max(...risks, 1e-9);
+    $('#rj-xcap').innerHTML = `x = ${f2(x)} · p* = ${f3(ps)} ${ps > lam ? '&gt;' : '≤'} λ* = ${f2(lam)} → <b style="color:${cols[best]}">${names[best]}</b>`;
+    $('#rj-bars').innerHTML = `<p class="cap">risk of each action at this x</p>` + risks.map((v, i) => `<div class="r ${i === best ? 'best' : ''}"><span>${names[i]}</span><div class="bar"><i style="width:${(100 * v / mx).toFixed(1)}%;background:${cols[i]}"></i></div><span class="v">${f2(v)}${i === best ? ' ✓' : ''}</span></div>`).join('') +
+      `<p class="note" style="margin-top:6px">answer c: λe(1 − p(c|x)); reject: λr.</p>`;
+    const r1 = evalRule(lam, k, LR, LE), r0 = evalRule(-1, k, LR, LE);
+    $('#rj-ls').textContent = f3(lam) + (lam <= 0.5 ? ' (never)' : '');
+    $('#rj-cov').textContent = pct(r1.cov); $('#rj-ea').textContent = isNaN(r1.errA) ? '—' : pct(r1.errA); $('#rj-e0').textContent = pct(r1.err0);
+    $('#rj-l1').textContent = f3(r1.loss); $('#rj-l0').textContent = f3(r0.loss);
+    // curve
+    const c = $('#rj-curve'); c.innerHTML = '';
+    const lams = [], ls = []; for (let i = 0; i <= 100; i++) { const l = 0.5 + i / 200; lams.push(l); ls.push(evalRule(l, k, LR, LE).loss); }
+    const ym = Math.max(...ls) * 1.12 || 1, st = niceStep(ym), yt = []; for (let v = 0; v <= ym + 1e-9; v += st) yt.push(v);
+    const F = frame(c, { W: 640, H: 200, L: 46, R: 14, T: 12, B: 40, x0: 0.5, x1: 1, y0: 0, y1: ym, xt: [.5, .6, .7, .8, .9, 1], yt, xl: 'threshold λ (answer iff p* > λ)', yl: 'avg loss' });
+    el('path', { d: pathOf(lams.map((l, i) => [F.X(l), F.Y(ls[i])])), style: 'fill:none;stroke:var(--ink);stroke-width:2.2' }, c);
+    const lc = clamp(lam, 0.5, 1); el('line', { x1: F.X(lc), x2: F.X(lc), y1: F.Y(0), y2: F.Y(ym), class: 'bayes-l' }, c);
+    el('circle', { cx: F.X(lc), cy: F.Y(evalRule(lc, k, LR, LE).loss), r: 6, class: 'bayes' }, c);
+    el('text', { x: F.X(1) - 4, y: F.Y(ls[100]) - 8, class: 'tick end' }, c, 'reject everything → λr');
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.3.1 Tables 5.3–5.5
+   ===================================================================== */
+(function () {
+  const r = rng(2024), D = [];
+  for (let i = 0; i < 14; i++) D.push({ y: 1, p: clamp(Math.round(sigmoid(0.9 + 1.3 * gauss(r)) * 100) / 100, 0.01, 0.99) });
+  for (let i = 0; i < 26; i++) D.push({ y: 0, p: clamp(Math.round(sigmoid(-0.9 + 1.3 * gauss(r)) * 100) / 100, 0.01, 0.99) });
+  let mult = 1;
+  const tau = slider('ct-tau', v => v.toFixed(2), draw);
+  $('#ct-mult').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mult = +b.dataset.m; $$('#ct-mult button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  const q = (a, b) => b ? f2(a / b) : '—';
+  function cm(cells, sums, csum) {
+    return `<div></div><div class="h">ŷ = 0</div><div class="h">ŷ = 1</div><div class="h">${sums ? 'row sum' : ''}</div>
+      <div class="h rh neg">y = 0</div><div class="c c-tn">${cells[0]}</div><div class="c c-fp">${cells[1]}</div><div class="sum">${sums ? sums[0] : ''}</div>
+      <div class="h rh pos">y = 1</div><div class="c c-fn">${cells[2]}</div><div class="c c-tp">${cells[3]}</div><div class="sum">${sums ? sums[1] : ''}</div>
+      <div class="h rh">${csum ? 'col' : ''}</div><div class="sum" style="justify-content:center">${csum ? csum[0] : ''}</div><div class="sum" style="justify-content:center">${csum ? csum[1] : ''}</div><div></div>`;
+  }
+  const cell = (nm, v, extra) => `<span class="nm">${nm}</span><span class="n">${v}</span>${extra ? `<span class="r">${extra}</span>` : ''}`;
+  function draw() {
+    const t = tau.get(), cut = 1 - t;
+    let TP = 0, FN = 0, FP = 0, TN = 0;
+    D.forEach(d => { const yh = d.p >= cut - 1e-12 ? 1 : 0; if (d.y) { yh ? TP++ : FN++; } else { yh ? FP++ : TN++; } });
+    FP *= mult; TN *= mult;
+    const P = TP + FN, N = TN + FP, Ph = TP + FP, Nh = TN + FN;
+    // strip
+    const s = $('#ct-strip'); s.innerHTML = '';
+    const L = 58, R = 16, X = v => L + v * (640 - L - R), ay = 86;
+    el('rect', { x: X(cut), y: 4, width: Math.max(0, X(1) - X(cut) + 6), height: ay - 4, style: 'fill:var(--ink);opacity:.05' }, s);
+    el('line', { x1: X(0), x2: X(1), y1: ay, y2: ay, class: 'ax' }, s);
+    for (let i = 0; i <= 10; i++) { const v = i / 10; el('line', { x1: X(v), x2: X(v), y1: ay, y2: ay + 4, class: 'ax' }, s); if (i % 2 === 0) el('text', { x: X(v), y: ay + 17, class: 'tick mid' }, s, v.toFixed(1)); }
+    el('text', { x: 6, y: 34, class: 'lbl-pos' }, s, 'y = 1');
+    el('text', { x: 6, y: 64, class: 'lbl-neg' }, s, 'y = 0');
+    D.forEach((d, i) => { const on = d.p >= cut - 1e-12; el('circle', { cx: X(d.p), cy: (d.y ? 30 : 60) + (i % 2 ? 5 : -5), r: 5.5, class: (d.y ? 'sdot-pos' : 'sdot-neg') + (on ? '' : ' off') }, s); });
+    el('line', { x1: X(cut), x2: X(cut), y1: 2, y2: ay, class: 'thr' }, s);
+    el('text', { x: X(cut) + (cut > 0.8 ? -6 : 6), y: 12, class: 'tick' + (cut > 0.8 ? ' end' : '') }, s, `1 − τ = ${f2(cut)} · predict 1 →`);
+    el('text', { x: X(1), y: ay + 32, class: 'tick end' }, s, 'p(y = 1 | x) →');
+    $('#ct-t3').innerHTML = cm([cell('TN', TN), cell('FP', FP), cell('FN', FN), cell('TP', TP)], ['N = ' + N, 'P = ' + P], ['N̂ = ' + Nh, 'P̂ = ' + Ph]);
+    $('#ct-t4').innerHTML = cm([cell('TN/N', q(TN, N), 'TNR · Spec'), cell('FP/N', q(FP, N), 'FPR · Type I'), cell('FN/P', q(FN, P), 'FNR · Miss'), cell('TP/P', q(TP, P), 'TPR · Recall')], ['1', '1']);
+    $('#ct-t5').innerHTML = cm([cell('TN/N̂', q(TN, Nh), 'NPV'), cell('FP/P̂', q(FP, Ph), 'FDR'), cell('FN/N̂', q(FN, Nh), 'FOR'), cell('TP/P̂', q(TP, Ph), 'PPV · Prec')], null, ['1', '1']);
+    const pi = P / (P + N), tpr = TP / P, fpr = N ? FP / N : 0, bayes = (tpr * pi + fpr * (1 - pi)) ? tpr * pi / (tpr * pi + fpr * (1 - pi)) : NaN;
+    $('#ct-say').innerHTML = `Prevalence π = P/(P + N) = ${P}/${P + N} = ${f3(pi)}. Precision read off the column: ${q(TP, Ph)}. Same number from the row rates by Bayes' rule: TPR·π / (TPR·π + FPR·(1 − π)) = ${isNaN(bayes) ? '—' : f2(bayes)}. ` +
+      (mult > 1 ? `With negatives ×${mult}, FP and TN both grew ${mult}×, so FPR and TNR didn't move, but precision fell because P̂ now contains ${FP} false positives.` : 'Now try negatives ×10.');
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.3.2 AUC and EER, two binormal systems
+   ===================================================================== */
+(function () {
+  const S = { ma: slider('ae-ma', v => v.toFixed(2), draw), sa: slider('ae-sa', v => v.toFixed(2), draw), mb: slider('ae-mb', v => v.toFixed(2), draw), sb: slider('ae-sb', v => v.toFixed(2), draw) };
+  let shade = 'B';
+  $('#ae-shade').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b) return; shade = b.dataset.s; $$('#ae-shade button').forEach(x => x.classList.toggle('on', x === b)); draw(); });
+  $$('[data-ae]').forEach(b => b.addEventListener('click', () => { const v = b.dataset.ae.split(',').map(Number); S.ma.set(v[0]); S.sa.set(v[1]); S.mb.set(v[2]); S.sb.set(v[3]); draw(); }));
+  const curve = (mu, sg) => { const lo = Math.min(-8, mu - 8 * sg), hi = Math.max(8, mu + 8 * sg), pts = [[0, 0]];
+    for (let i = 0; i <= 500; i++) { const t = hi - (hi - lo) * i / 500; pts.push([1 - Phi(t), 1 - Phi((t - mu) / sg)]); } pts.push([1, 1]); return pts; };
+  const auc = (mu, sg) => Phi(mu / Math.sqrt(1 + sg * sg));
+  const eer = (mu, sg) => { let a = -30, b = 30; for (let i = 0; i < 80; i++) { const m = (a + b) / 2, g = (1 - Phi(m)) - Phi((m - mu) / sg); if (g > 0) a = m; else b = m; } return 1 - Phi((a + b) / 2); };
+  const tprF = (f, mu, sg) => 1 - Phi((PhiInv(1 - f) - mu) / sg);
+  function draw() {
+    const A = { mu: S.ma.get(), sg: S.sa.get() }, B = { mu: S.mb.get(), sg: S.sb.get() };
+    const s = $('#ae-roc'); s.innerHTML = '';
+    const { X, Y } = rocFrame(s);
+    const cA = curve(A.mu, A.sg), cB = curve(B.mu, B.sg), sh = shade === 'A' ? cA : cB;
+    el('path', { d: pathOf(sh.map(p => [X(p[0]), Y(p[1])])) + `L${X(1)},${Y(0)}L${X(0)},${Y(0)}Z`, style: `fill:${shade === 'A' ? 'var(--pos)' : 'var(--neg)'};opacity:.14` }, s);
+    el('line', { x1: X(0), y1: Y(1), x2: X(1), y2: Y(0), class: 'eerl' }, s);
+    el('path', { d: pathOf(cB.map(p => [X(p[0]), Y(p[1])])), style: 'fill:none;stroke:var(--neg);stroke-width:2.6' }, s);
+    el('path', { d: pathOf(cA.map(p => [X(p[0]), Y(p[1])])), style: 'fill:none;stroke:var(--pos);stroke-width:2.6' }, s);
+    const eA = eer(A.mu, A.sg), eB = eer(B.mu, B.sg);
+    el('circle', { cx: X(eA), cy: Y(1 - eA), r: 6, style: 'fill:var(--pos);stroke:var(--surface);stroke-width:2' }, s);
+    el('circle', { cx: X(eB), cy: Y(1 - eB), r: 6, style: 'fill:var(--neg);stroke:var(--surface);stroke-width:2' }, s);
+    el('text', { x: X(eA) + 9, y: Y(1 - eA) - 6, class: 'lbl-pos' }, s, 'A');
+    el('text', { x: X(eB) + 9, y: Y(1 - eB) + 14, class: 'lbl-neg' }, s, 'B');
+    const aA = auc(A.mu, A.sg), aB = auc(B.mu, B.sg);
+    $('#ae-aa').textContent = f3(aA); $('#ae-ab').textContent = f3(aB); $('#ae-ea').textContent = f3(eA); $('#ae-eb').textContent = f3(eB);
+    // crossing detection
+    let cross = null, prev = null;
+    for (let i = 1; i < 400; i++) { const f = i / 400, d = tprF(f, A.mu, A.sg) - tprF(f, B.mu, B.sg); if (prev !== null && Math.sign(d) !== Math.sign(prev) && Math.abs(d) > 1e-6 && Math.abs(prev) > 1e-6) { cross = f; break; } if (Math.abs(d) > 1e-6) prev = d; }
+    let say;
+    if (cross !== null) { const lowA = tprF(cross / 2, A.mu, A.sg) > tprF(cross / 2, B.mu, B.sg);
+      say = `The curves cross near FPR ≈ ${f2(cross)}. Below that, <b class="${lowA ? 'pos' : 'neg'}">${lowA ? 'A' : 'B'}</b> catches more positives; above it, <b class="${lowA ? 'neg' : 'pos'}">${lowA ? 'B' : 'A'}</b> does. AUC ${f3(aA)} vs ${f3(aB)} hides this: which system is better depends on the FPR you can afford.`; }
+    else { const better = aA >= aB ? 'A' : 'B';
+      say = Math.abs(aA - aB) < 1e-9 ? 'Identical curves.' : `<b class="${better === 'A' ? 'pos' : 'neg'}">${better}</b>'s curve lies above the other everywhere, so it is better at every threshold: higher AUC (${f3(Math.max(aA, aB))} vs ${f3(Math.min(aA, aB))}) and lower EER (${f3(Math.min(eA, eB))} vs ${f3(Math.max(eA, eB))}).`; }
+    if (aA < 0.5 || aB < 0.5) say += ` An AUC below 0.5 means the scores are inverted: flipping them gives 1 − AUC.`;
+    $('#ae-say').innerHTML = say;
+  }
+  draw();
+})();
+
+/* =====================================================================
+   §5.1.3.2 AUC as a pair game
+   ===================================================================== */
+(function () {
+  const r = rng(21), r2 = v => Math.round(v * 100) / 100;
+  let pos = [], neg = [];
+  for (let i = 0; i < 10; i++) pos.push(r2(clamp(sigmoid(0.6 + 1.1 * gauss(r)), 0.02, 0.98)));
+  for (let i = 0; i < 10; i++) neg.push(r2(clamp(sigmoid(-0.3 + 1.1 * gauss(r)), 0.02, 0.98)));
+  neg = neg.map(v => { while (pos.includes(v)) v = r2(v - 0.01); return v; });
+  pos.sort((a, b) => b - a); neg.sort((a, b) => a - b);
+  neg[5] = pos[5]; neg.sort((a, b) => a - b); // one deliberate tie
+  const cmp = (i, j) => pos[i] > neg[j] ? 1 : pos[i] < neg[j] ? 0 : 0.5;
+  let wins = 0; for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) wins += cmp(i, j);
+  // empirical ROC with ties
+  const all = pos.map(s => ({ s, y: 1 })).concat(neg.map(s => ({ s, y: 0 }))), th = [...new Set(all.map(d => d.s))].sort((a, b) => b - a);
+  const rocPts = [[0, 0]]; th.forEach(t => { const tp = pos.filter(v => v >= t).length, fp = neg.filter(v => v >= t).length; rocPts.push([fp / 10, tp / 10]); });
+  let area = 0; for (let i = 1; i < rocPts.length; i++) area += (rocPts[i][0] - rocPts[i - 1][0]) * (rocPts[i][1] + rocPts[i - 1][1]) / 2;
+  let rp, drawn, n, got, last;
+  function reset() { rp = rng(4242); drawn = new Set(); n = 0; got = 0; last = null; draw(); }
+  function one() { const i = Math.floor(rp() * 10), j = Math.floor(rp() * 10); n++; got += cmp(i, j); drawn.add(i * 10 + j); last = [i, j]; }
+  $('#ar-one').addEventListener('click', () => { one(); draw(); });
+  $('#ar-100').addEventListener('click', () => { for (let k = 0; k < 100; k++) one(); draw(); });
+  $('#ar-reset').addEventListener('click', reset);
+  function draw() {
+    const s = $('#ar-grid'); s.innerHTML = '';
+    const L = 62, T = 44, cs = 26.5;
+    for (let j = 0; j < 10; j++) el('text', { x: L + j * cs + cs / 2, y: T - 6, class: 'tick mid', style: 'font-size:9.5px;fill:var(--neg)' }, s, neg[j].toFixed(2).slice(1));
+    for (let i = 0; i < 10; i++) el('text', { x: L - 6, y: T + i * cs + cs / 2 + 4, class: 'tick end', style: 'font-size:10px;fill:var(--pos)' }, s, pos[i].toFixed(2));
+    el('text', { x: L + 5 * cs, y: 16, class: 'lbl-neg mid' }, s, 'negatives (score .xx), low → high');
+    el('text', { x: 12, y: T + 5 * cs, class: 'lbl-pos mid', transform: `rotate(-90 12 ${T + 5 * cs})` }, s, 'positives, high → low');
+    for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) {
+      const v = cmp(i, j), col = v === 1 ? 'var(--good)' : v === 0 ? 'var(--bad)' : 'var(--gap)';
+      el('rect', { x: L + j * cs + 1, y: T + i * cs + 1, width: cs - 2, height: cs - 2, rx: 3, style: `fill:${col};opacity:${drawn.has(i * 10 + j) ? .85 : .38}` }, s);
+    }
+    if (last) el('rect', { x: L + last[1] * cs, y: T + last[0] * cs, width: cs, height: cs, rx: 3, style: 'fill:none;stroke:var(--ink);stroke-width:3' }, s);
+    const g = $('#ar-roc'); g.innerHTML = '';
+    const { X, Y } = rocFrame(g);
+    el('path', { d: pathOf(rocPts.map(p => [X(p[0]), Y(p[1])])) + `L${X(1)},${Y(0)}L${X(0)},${Y(0)}Z`, class: 'auc' }, g);
+    el('path', { d: pathOf(rocPts.map(p => [X(p[0]), Y(p[1])])), class: 'stair' }, g);
+    rocPts.forEach(p => el('circle', { cx: X(p[0]), cy: Y(p[1]), r: 3, class: 'stair-pt' }, g));
+    el('text', { x: X(0.55), y: Y(0.3), class: 'lbl mid' }, g, `area = ${f3(area)}`);
+    $('#ar-exact').textContent = `${wins} → ${f3(wins / 100)}`;
+    $('#ar-area').textContent = f3(area);
+    $('#ar-n').textContent = n;
+    $('#ar-est').textContent = n ? f3(got / n) : '—';
+    $('#ar-last').innerHTML = last ? `Last pair: positive <b class="pos">${pos[last[0]].toFixed(2)}</b> vs negative <b class="neg">${neg[last[1]].toFixed(2)}</b> → ${cmp(last[0], last[1]) === 1 ? 'positive ranked higher (+1)' : cmp(last[0], last[1]) === 0 ? 'negative ranked higher (+0)' : 'tie (+½)'}. Bright cells have been drawn at least once.`
+      : 'The diagonal step in the ROC (one positive and one negative share a score) is the amber tie: it contributes half a pair, and half a square of area.';
+  }
+  reset();
+})();
+
+/* =====================================================================
+   Section quizzes
+   ===================================================================== */
+const SCORE = { right: 0, total: 0, paint() { $('#score').innerHTML = `Quiz <b>${this.right}</b> / ${this.total}`; } };
+const QUIZ = {
+  basics: [
+    { l: 'Kid', q: 'Why isn\'t "what\'s most likely?" enough to decide what to do?', o: ['Different mistakes can hurt by different amounts', 'Because chances are always wrong', 'Because you should always do the likeliest thing', 'Because what you do doesn\'t matter'], a: 0, w: 'Probabilities say what\'s likely; the loss says how bad each outcome is. Rain is unlikely, but getting soaked is bad enough that the umbrella can still win.' },
+    { l: 'High school', q: 'A young patient tests positive, so p(COVID) ≈ 0.80. Doing nothing costs 60 QALY if they have COVID and 0 otherwise. Expected cost of doing nothing?', o: ['≈ 48', '≈ 12', '8', '60'], a: 0, w: '0.80 × 60 + 0.20 × 0 ≈ 47.7, far above the drug\'s 8. Give the drug (Table 5.2).' },
+    { l: 'High school', q: 'Why does the book\'s policy NOT give the drug to an old patient who tests positive?', o: ['Doing nothing has expected loss 0.80 × 10 ≈ 7.95, just under the drug\'s 8', 'Old patients can\'t get COVID', 'The test doesn\'t work on old patients', 'The drug costs more for old patients'], a: 0, w: 'It\'s a near tie. Drop the drug cost to 5, or raise sensitivity to 0.975 (p goes to 0.81), and the decision flips. Try both presets.' },
+    { l: 'Undergrad', q: 'The posterior expected loss ρ(a|x) in Eq. 5.1 averages the loss over…', o: ['the posterior p(h|x) over hidden states', 'the prior p(h)', 'all possible actions', 'the training set'], a: 0, w: 'Risk is a function of the action, averaged over what you currently believe about the state.' },
+    { l: 'Undergrad', q: 'In the COVID example the state is (age, disease). Why is it "partially observed"?', o: ['Age is seen directly but disease must be inferred from a noisy test', 'Neither is observed', 'Both are observed', 'The loss is unknown'], a: 0, w: 'So the posterior only needs to spread over the disease bit, computed by Bayes\' rule from the test result.' },
+    { l: 'Grad', q: 'Why does minimizing ρ(a|x) separately for each x also minimize the overall Bayes risk E_x[ρ(π(x)|x)]?', o: ['The integrand is minimized pointwise, so the integral is minimized', 'Because the loss is convex', 'Only when the prior is uniform', 'It doesn\'t; you need a global search over policies'], a: 0, w: 'No coupling between different x: choose the best action at each x and you\'ve chosen the best policy.' }
+  ],
+  zeroone: [
+    { l: 'Kid', q: 'You lose one sticker per wrong guess. Behind the curtain: cat half the time, dog sometimes, rabbit rarely. Best guess?', o: ['Cat', 'Dog', 'Rabbit', 'Switch every time'], a: 0, w: 'Guessing the most likely animal makes you wrong least often.' },
+    { l: 'High school', q: 'Probabilities are cat 0.5, dog 0.3, rabbit 0.2. Expected zero-one loss of guessing "dog"?', o: ['0.7', '0.3', '0.5', '1'], a: 0, w: 'ρ = 1 − p(dog) = 0.7. Guessing cat gives 0.5, the smallest.' },
+    { l: 'Undergrad', q: 'Under zero-one loss the optimal decision is the posterior…', o: ['mode (MAP estimate)', 'mean', 'median', 'variance'], a: 0, w: 'Eq. 5.7: argmax_y p(y|x), the most probable label.' },
+    { l: 'Undergrad', q: 'In the Play box, raising class B\'s prior makes B\'s region…', o: ['grow, because p(y|x) ∝ p(x|y) p(y)', 'shrink', 'stay exactly the same', 'disappear'], a: 0, w: 'MAP uses the posterior, which includes the prior. Ignoring the prior (max likelihood) gives a worse error unless the priors are equal.' },
+    { l: 'Grad', q: 'The Bayes error rate under zero-one loss equals…', o: ['E_x[1 − max_y p(y|x)]', 'E_x[max_y p(y|x)]', 'min_y p(y)', '1/C'], a: 0, w: 'Pointwise the MAP rule errs with probability 1 − max p(y|x). Averaging over x gives the smallest achievable error.' }
+  ],
+  cost: [
+    { l: 'Kid', q: 'Why does a smoke alarm beep even when it\'s only a little worried?', o: ['Missing a real fire is much worse than a false beep', 'Beeping is fun', 'Fires happen every day', 'It can\'t hear'], a: 0, w: 'When one mistake is much worse, say "danger" sooner.' },
+    { l: 'High school', q: 'A false negative costs 4 times a false positive (c = 4). Predict positive when p(y=1|x) ≥ ?', o: ['0.20', '0.25', '0.80', '0.50'], a: 0, w: '1/(1 + c) = 1/5 = 0.20.' },
+    { l: 'Undergrad', q: 'With ℓ₀₀ = ℓ₁₁ = 0, the cutoff on p₁ in Eq. 5.10 is…', o: ['ℓ₀₁/(ℓ₀₁ + ℓ₁₀)', 'ℓ₁₀/(ℓ₀₁ + ℓ₁₀)', 'ℓ₀₁/ℓ₁₀', '1/2'], a: 0, w: 'ℓ₀₁ is the false-positive cost (truth 0, guess 1). The more false positives cost, the higher the bar for saying 1.' },
+    { l: 'Grad', q: 'Adding the same constant k to both entries of the y* = 1 row (ℓ₁₀ and ℓ₁₁)…', o: ['leaves the decision unchanged', 'raises the threshold', 'lowers the threshold', 'makes the rule always predict 1'], a: 0, w: 'It adds k·p₁ to both actions\' risks. Only the regrets ℓ₀₁ − ℓ₀₀ and ℓ₁₀ − ℓ₁₁ matter. Try the "+2 on the diagonal" preset.' },
+    { l: 'Grad', q: 'The threshold 1/(1 + c) minimizes expected cost only if…', o: ['the predicted probabilities are calibrated', 'the classes are balanced', 'c < 1', 'the model is linear'], a: 0, w: 'It\'s a cutoff on the true posterior. With miscalibrated scores, tune the threshold on validation data or recalibrate first.' }
+  ],
+  reject: [
+    { l: 'Kid', q: 'On a quiz show a wrong answer loses 10 points and "pass" loses 2. When should you pass?', o: ['When you\'re not very sure', 'Never', 'Always', 'Only on the first question'], a: 0, w: 'Pass when guessing would cost you more on average than passing.' },
+    { l: 'High school', q: 'λr = 3 and λe = 10. What is λ*?', o: ['0.7', '0.3', '0.13', '3.3'], a: 0, w: '1 − 3/10 = 0.7: answer only if the top class has probability above 0.7.' },
+    { l: 'Undergrad', q: 'Why is the reject condition p* < 1 − λr/λe?', o: ['Answering risks λe(1 − p*); rejecting costs λr; reject when λr < λe(1 − p*)', 'Because λr > λe always', 'Because p* is the prior', 'It comes from the ROC curve'], a: 0, w: 'Compare the cheapest answer\'s risk with the fixed reject cost and solve for p*.' },
+    { l: 'Undergrad', q: 'If λr ≥ λe, how often does Chow\'s rule reject?', o: ['Never', 'Always', 'Half the time', 'Only when p* = 0.5'], a: 0, w: 'λ* ≤ 0 < p*, so answering always wins. Passing is never cheaper than a guess.' },
+    { l: 'Grad', q: 'C = 4 classes and λr/λe = 0.8. The reject region is…', o: ['empty, since p* ≥ 1/4 > λ* = 0.2', 'everything', 'where p* < 0.8', 'where p* > 0.2'], a: 0, w: 'The top class of C always has probability at least 1/C. If λ* is below that, nothing gets rejected.' },
+    { l: 'Grad', q: 'Raising the threshold λ (rejecting more) typically…', o: ['lowers the error on answered cases but lowers coverage', 'raises both coverage and accuracy', 'changes nothing if the model is calibrated', 'raises the error on answered cases'], a: 0, w: 'Chow\'s error–reject tradeoff, the basis of risk–coverage curves in selective classification. Watch "coverage" and "error if answered" as you move λr.' }
+  ],
+  roc: [
+    { l: 'Kid', q: 'Making the holes in a fishing net smaller means…', o: ['you catch more fish but also more junk', 'you catch fewer fish', 'you catch only junk', 'nothing changes'], a: 0, w: 'Like lowering the threshold: more true positives and more false positives.' },
+    { l: 'High school', q: 'Each point on an ROC curve comes from…', o: ['one choice of threshold', 'one test example', 'one class', 'one training run'], a: 0, w: 'Fix a threshold, count the confusion matrix, compute (FPR, TPR). Repeat for every threshold.' },
+    { l: 'Undergrad', q: 'In Eq. 5.16, ŷ_τ(x) = I(p(y=1|x) ≥ 1 − τ). Increasing τ…', o: ['predicts positive more often, moving up and right on the curve', 'predicts positive less often', 'has no effect', 'swaps the axes'], a: 0, w: 'The cutoff on p is 1 − τ, so a bigger τ is a lower bar. The lab\'s score cutoff runs the other way.' },
+    { l: 'Undergrad', q: 'Applying log() to every score changes the ROC curve how?', o: ['Not at all', 'Shifts it right', 'Doubles the AUC', 'Turns it into the diagonal'], a: 0, w: 'ROC depends only on how the scores rank the examples, and a strictly increasing map keeps the ranking.' },
+    { l: 'Grad', q: 'Why can only points on the ROC convex hull be cost-optimal?', o: ['Expected cost is linear in (FPR, TPR), so its minimum over a set is on the hull', 'Non-hull points have AUC < 0.5', 'Hull points have the highest accuracy', 'The hull is always the diagonal'], a: 0, w: 'Iso-cost lines have slope p(y=0)ℓ₀₁ / (p(y=1)ℓ₁₀). Sliding one toward the top-left until it touches lands on a hull vertex (Provost & Fawcett 2001).' }
+  ],
+  confusion: [
+    { l: 'Kid', q: 'A test said "sick" for someone who was actually healthy. That\'s a…', o: ['false positive (false alarm)', 'true positive', 'false negative (miss)', 'true negative'], a: 0, w: '"Positive" is what the test said; "false" because it was wrong.' },
+    { l: 'High school', q: 'TPR (sensitivity, recall) divides TP by…', o: ['all truly positive cases, TP + FN', 'all predicted positive, TP + FP', 'everything', 'TN'], a: 0, w: 'Eq. 5.18: it\'s a fraction of the truth-1 row.' },
+    { l: 'Undergrad', q: 'Table 5.4 normalizes rows to get p(ŷ|y). Table 5.5 normalizes columns to get…', o: ['p(y|ŷ)', 'p(ŷ|y) again', 'p(y)', 'p(ŷ)'], a: 0, w: 'Columns condition on the prediction: precision, NPV, FDR, FOR.' },
+    { l: 'Undergrad', q: 'You add ten times more negatives (same distribution). Which changes?', o: ['Precision (PPV)', 'TPR', 'FPR', 'TNR'], a: 0, w: 'Row rates are ratios within one row. Precision\'s column mixes both rows, so more negatives means more FPs per TP. Try negatives ×10.' },
+    { l: 'Grad', q: 'With prevalence π, PPV can be written as…', o: ['TPR·π / (TPR·π + FPR·(1 − π))', 'TPR / (TPR + FPR)', '(1 − FPR)·π', 'TPR·(1 − π)'], a: 0, w: 'Bayes\' rule on p(y=1 | ŷ=1). It\'s why a 97.5%-specific test still gives p(COVID | +) ≈ 0.80 at 10% prevalence (§5.1.1).' }
+  ],
+  summary: [
+    { l: 'Kid', q: 'Pick one sick and one healthy person at random. AUC is the chance that…', o: ['the test gives the sick person the higher score', 'both are called sick', 'the healthy person scores higher', 'the test is right about both'], a: 0, w: 'That\'s the pair game. A perfect test wins every time (1); a coin flip wins half the time (0.5).' },
+    { l: 'High school', q: 'The EER is found where the ROC curve crosses…', o: ['the line from (0, 1) to (1, 0)', 'the diagonal from (0, 0) to (1, 1)', 'TPR = 1', 'FPR = 0.5'], a: 0, w: 'On that line TPR = 1 − FPR, i.e. FNR = FPR.' },
+    { l: 'Undergrad', q: 'Two ROC curves cross. Which is true?', o: ['Higher AUC doesn\'t mean better at every threshold; it depends where you operate', 'The higher-AUC one is better everywhere', 'Both have AUC 0.5', 'Their EERs must be equal'], a: 0, w: 'Try the "Same AUC, crossing" preset: equal AUCs, but one wins at low FPR and the other at high FPR.' },
+    { l: 'Undergrad', q: 'On a test set, the trapezoid area under the empirical ROC equals…', o: ['the fraction of (positive, negative) pairs ranked correctly, ties counting ½', 'the accuracy at threshold 0.5', 'TPR at FPR = 0.5', 'the EER'], a: 0, w: 'The normalized Mann–Whitney U statistic. The pair grid and the ROC area in Play give the same number.' },
+    { l: 'Grad', q: 'Negatives ~ N(0, 1), positives ~ N(μ, σ²). AUC = ?', o: ['Φ(μ/√(1 + σ²))', 'Φ(μ)', 'Φ(μ/σ)', '1 − Φ(μ)'], a: 0, w: 's⁺ − s⁻ ~ N(μ, 1 + σ²), and AUC = P(s⁺ − s⁻ > 0).' },
+    { l: 'Grad', q: 'A classifier\'s AUC is 0.2. What should you do?', o: ['Flip its scores: the AUC becomes 0.8', 'Throw it away, it\'s worse than useless', 'Raise the threshold', 'Nothing, lower AUC is better'], a: 0, w: 'Its ranking is informative but backwards. Negating the score reverses every pair comparison.' }
+  ]
+};
+(function () {
+  $$('[data-quiz]').forEach(box => {
+    const key = box.dataset.quiz, raw = QUIZ[key]; if (!raw) return;
+    // shuffle options with a fixed seed per section so the right answer isn't always first
+    const rr = rng(key.split('').reduce((h, ch) => h * 31 + ch.charCodeAt(0) | 0, 7));
+    const qs = raw.map(q => { const idx = q.o.map((_, i) => i); for (let i = idx.length - 1; i > 0; i--) { const j = Math.floor(rr() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; } return { l: q.l, q: q.q, w: q.w, o: idx.map(i => q.o[i]), a: idx.indexOf(q.a) }; });
+    SCORE.total += qs.length;
+    let local = 0;
+    function build() {
+      box.innerHTML = qs.map((q, i) => `<div class="qq" data-i="${i}"><p class="qt"><span class="qn">Q${i + 1}</span>${q.q}<span class="ql">${q.l}</span></p><div class="opts">${q.o.map((o, j) => `<button type="button" class="opt" data-j="${j}">${o}</button>`).join('')}</div></div>`).join('') +
+        `<div class="quizfoot"><span class="qs">0 / ${qs.length} correct</span><button type="button" class="b qreset">Reset these questions</button></div>`;
+    }
+    build();
+    box.addEventListener('click', e => {
+      if (e.target.closest('.qreset')) { SCORE.right -= local; local = 0; build(); SCORE.paint(); return; }
+      const b = e.target.closest('.opt'); if (!b || b.disabled) return;
+      const card = b.closest('.qq'), q = qs[+card.dataset.i], ok = +b.dataset.j === q.a;
+      $$('.opt', card).forEach((x, k) => { x.disabled = true; if (k === q.a) x.classList.add('right'); });
+      if (!ok) b.classList.add('wrong');
+      card.insertAdjacentHTML('beforeend', `<p class="why-ans"><b class="${ok ? 'ok' : 'no'}">${ok ? 'Correct.' : 'Not quite.'}</b> ${q.w}</p>`);
+      if (ok) { local++; SCORE.right++; }
+      $('.qs', box).textContent = `${local} / ${qs.length} correct`;
+      SCORE.paint();
+    });
+  });
+  SCORE.paint();
+})();
+
+/* ---------- rail highlight ---------- */
+(function () {
+  const links = $$('#rail a'), secs = links.map(a => $(a.getAttribute('href')));
+  const io = new IntersectionObserver(es => {
+    es.forEach(e => { if (e.isIntersecting) links.forEach(l => l.classList.toggle('on', l.getAttribute('href') === '#' + e.target.id)); });
+  }, { rootMargin: '-30% 0px -60% 0px' });
+  secs.forEach(s => s && io.observe(s));
+})();
+})();
+</script>
+</body>
+</html>
